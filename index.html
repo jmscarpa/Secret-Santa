@@ -21,6 +21,7 @@
 }
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.serif{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
 header{background:var(--pine);color:#fff;padding:22px 16px 26px;position:relative;overflow:hidden}
@@ -80,6 +81,10 @@ td.arrow{color:var(--red);font-weight:700;width:28px;text-align:center}
 #diagram{width:100%;display:block;margin-top:6px}
 .meta{font-size:13px;color:var(--mute);margin:8px 0 0}
 pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;white-space:pre-wrap;overflow-x:auto;max-height:240px}
+.turn .send{margin-top:18px;padding-top:16px;border-top:1px dashed rgba(255,255,255,.3)}
+.turn .send .actions{justify-content:center;margin-top:8px}
+.turn .send button.ghost{color:#fff;border-color:rgba(255,255,255,.4)}
+.all{background:var(--gold);color:#1b1b1b;border-radius:12px;padding:10px 14px;font-weight:600;margin-top:10px}
 .confirm{display:none;margin-top:10px;padding:12px;border:1px solid var(--red);border-radius:12px}
 .confirm.on{display:block}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1b1b1b;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
@@ -93,9 +98,9 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
 <header>
   <svg class="snow" aria-hidden="true" id="snowHead"></svg>
   <div class="in">
-    <h1>Amigo secreto da família Nogue</h1>
+    <h1 id="title">Amigo secreto da família Nogue</h1>
     <p>Sorteio de Natal, com entrega dos presentes na ceia do dia 24.</p>
-    <div class="steps" id="steps"><span data-s="setup">1. Participantes</span><span data-s="reveal">2. Revelação</span><span data-s="audit">3. Resultado</span></div>
+    <div class="steps" id="steps"><span data-s="setup">1. Participantes</span><span data-s="reveal">2. Revelação</span></div>
   </div>
 </header>
 
@@ -122,6 +127,15 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
         <textarea id="tpl"></textarea>
         <div class="actions"><button class="ghost small" id="tplReset" type="button">Voltar ao texto padrão</button></div>
       </details>
+      <details>
+        <summary>Mensagem com link (a pessoa descobre sozinha)</summary>
+        <p class="hint">Usada no botão "Enviar link". Use <b>{nome}</b> e <b>{link}</b>. O link abre uma página que mostra só o amigo secreto daquela pessoa.</p>
+        <textarea id="tplLink"></textarea>
+        <label for="baseUrl" style="margin-top:12px">Endereço do app (início dos links)</label>
+        <input id="baseUrl" inputmode="url" autocomplete="off">
+        <p class="hint">Quem recebe o link precisa conseguir abrir este endereço. Se o app estiver no Claude, compartilhe a página com "qualquer pessoa com o link".</p>
+        <div class="actions"><button class="ghost small" id="tplLinkReset" type="button">Voltar ao padrão</button></div>
+      </details>
       <p class="err" id="setupErr" role="alert"></p>
       <div class="actions end">
         <button class="red" id="doDraw" type="button">Fazer o sorteio</button>
@@ -139,11 +153,13 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
         </div>
         <div class="prog"><i id="progBar"></i></div>
         <div class="chips" id="chips"></div>
-        <div class="actions">
-          <button class="ghost small" id="toAudit" type="button">Ver resultado completo (só o juiz)</button>
-        </div>
       </div>
     </div>
+  </section>
+
+  <!-- Link individual -->
+  <section id="v-link">
+    <div id="linkStage"></div>
   </section>
 
   <!-- 3. Auditoria -->
@@ -185,10 +201,13 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
 {
 const KEY = 'amigo-secreto-nogue-v1';
 const DEFAULT_TPL = 'Olá {nome}!\n\nSeu amigo secreto da família Nogue é: *{amigo}*\n\nA entrega dos presentes será na ceia de Natal no dia 24!';
+const DEFAULT_TPL_LINK = 'Olá {nome}!\n\nChegou a hora do amigo secreto da família Nogue! Abra o link abaixo para descobrir quem você tirou (não mostre para ninguém):\n\n{link}\n\nA entrega dos presentes será na ceia de Natal no dia 24!';
+const ARTIFACT_URL = 'https://claude.ai/artifact/7BEpAqkKC9scpiQTw92P8F';
+const TOKEN_KEY = 'familia-nogue-natal';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-let S = { view: 'setup', people: [{name:'',phone:''},{name:'',phone:''},{name:'',phone:''}], tpl: DEFAULT_TPL, draw: null, cur: 0, shown: false, seen: [] };
+let S = { view: 'setup', people: [{name:'',phone:''},{name:'',phone:''},{name:'',phone:''}], tpl: DEFAULT_TPL, tplLink: DEFAULT_TPL_LINK, baseUrl: '', draw: null, cur: 0, shown: false, seen: [] };
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
@@ -223,6 +242,86 @@ function msgFor(i) {
 function waLink(i) {
   return `https://wa.me/${S.draw.phones[i]}?text=${encodeURIComponent(msgFor(i))}`;
 }
+/* link individual: [quem, amigo] em UTF-8, embaralhado com XOR e escrito em hexadecimal */
+function makeToken(i) {
+  const d = S.draw, b = new TextEncoder().encode(JSON.stringify([d.names[i], d.names[d.to[i]]])), k = new TextEncoder().encode(TOKEN_KEY);
+  return 'r-' + Array.from(b, (x, j) => (x ^ k[j % k.length] ^ (j * 7 & 255)).toString(16).padStart(2, '0')).join('');
+}
+function readToken(h) {
+  const m = /^#?r-([0-9a-f]+)$/i.exec(h || ''); if (!m || m[1].length % 2) return null;
+  try {
+    const k = new TextEncoder().encode(TOKEN_KEY), hex = m[1];
+    const b = new Uint8Array(hex.length / 2).map((_, j) => parseInt(hex.substr(j * 2, 2), 16) ^ k[j % k.length] ^ (j * 7 & 255));
+    const v = JSON.parse(new TextDecoder().decode(b));
+    return Array.isArray(v) && v.length === 2 && v.every(x => typeof x === 'string') ? {name: v[0], friend: v[1]} : null;
+  } catch (e) { return null; }
+}
+function defaultBase() {
+  if (window.claude || location.protocol === 'file:' || /claudeusercontent|claude\.ai/.test(location.hostname)) return ARTIFACT_URL;
+  return location.origin + location.pathname;
+}
+function personLink(i) { return (S.baseUrl.trim() || defaultBase()).replace(/#.*$/, '') + '#' + makeToken(i); }
+function linkMsg(i) { return (S.tplLink || DEFAULT_TPL_LINK).replaceAll('{nome}', S.draw.names[i]).replaceAll('{link}', personLink(i)); }
+
+/* imagem do cartão, pronta para mandar no WhatsApp */
+function wrapText(ctx, text, maxW) {
+  const words = text.split(' '), lines = []; let line = '';
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+  lines.push(line); return lines;
+}
+async function cardBlob(giver, friend) {
+  try { await document.fonts.load('80px "DM Serif Display"'); await document.fonts.load('600 40px Inter'); } catch (e) {}
+  const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.fillStyle = '#0f3b2e'; x.fillRect(0, 0, W, H);
+  let sd = 5; const r = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+  x.fillStyle = 'rgba(255,255,255,.3)';
+  for (let k = 0; k < 90; k++) { x.beginPath(); x.arc(r() * W, r() * H, 2 + r() * 6, 0, 7); x.fill(); }
+  const cx = 70, cy = 170, cw = W - 140, ch = H - 340;
+  x.fillStyle = '#c8102e'; x.beginPath(); x.roundRect(cx, cy, cw, ch, 40); x.fill();
+  x.textAlign = 'center'; x.fillStyle = '#fff';
+  x.font = '600 44px Inter, sans-serif';
+  x.fillText('Amigo secreto da família Nogue', W / 2, 110);
+  x.font = '500 46px Inter, sans-serif';
+  const top = wrapText(x, giver + ', seu amigo secreto é', cw - 100);
+  top.forEach((l, k) => x.fillText(l, W / 2, cy + 150 + k * 60));
+  let size = 150; x.font = `${size}px "DM Serif Display", Georgia, serif`;
+  while (x.measureText(friend).width > cw - 100 && size > 70) { size -= 6; x.font = `${size}px "DM Serif Display", Georgia, serif`; }
+  const fl = wrapText(x, friend, cw - 100), mid = cy + ch / 2 + 40 - (fl.length - 1) * size * 0.5;
+  fl.forEach((l, k) => x.fillText(l, W / 2, mid + k * size * 1.05));
+  x.strokeStyle = 'rgba(255,255,255,.5)'; x.setLineDash([14, 12]); x.lineWidth = 3;
+  x.beginPath(); x.moveTo(cx + 60, cy + ch - 200); x.lineTo(cx + cw - 60, cy + ch - 200); x.stroke();
+  x.fillStyle = '#ffe3a3'; x.font = '500 40px Inter, sans-serif';
+  wrapText(x, 'A entrega dos presentes será na ceia de Natal, no dia 24!', cw - 120).forEach((l, k) => x.fillText(l, W / 2, cy + ch - 120 + k * 52));
+  x.fillStyle = '#f2c14e'; x.font = '600 36px Inter, sans-serif'; x.fillText('Feliz Natal!', W / 2, H - 70);
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+let dlNS; // namespace de downloads do Claude (ou null)
+async function getDl() { if (dlNS === undefined) dlNS = (window.claude && window.claude.use) ? await window.claude.use('downloads').catch(() => null) : null; return dlNS; }
+async function saveFile(filename, data) {
+  if (window.claude && window.claude.use) {
+    const dl = await getDl();
+    if (!dl) { toast('Download indisponível aqui. Tire um print do cartão.'); return; }
+    try { await dl.save({filename, data}); } catch (e) { if (e && e.code !== 'declined') toast('Não deu para baixar.'); }
+    return;
+  }
+  const blob = data instanceof Blob ? data : new Blob(['\ufeff' + data], {type: 'text/plain;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function saveCard(giver, friend) {
+  const blob = await cardBlob(giver, friend);
+  const slug = giver.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'cartao';
+  await saveFile(`amigo-secreto-${slug}.png`, blob);
+}
+// esconde o botão de imagem em quem não pode baixar (ex.: link aberto por um convidado no Claude)
+async function checkDlButtons() {
+  if (!(window.claude && window.claude.use)) return;
+  const ok = !!(await getDl());
+  for (const b of document.querySelectorAll('[data-img]')) b.hidden = !ok;
+}
+
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); }
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('Copiado!'); }
@@ -242,7 +341,12 @@ snow($('snowHead'), 40, 7);
 
 /* ---------- navegação ---------- */
 function go(v) { S.view = v; save(); render(); window.scrollTo(0, 0); }
+let LINK = readToken(location.hash);
 function render() {
+  const linkMode = !!LINK;
+  $('steps').hidden = linkMode;
+  $('v-link').classList.toggle('on', linkMode);
+  if (linkMode) { for (const v of ['setup', 'reveal', 'audit']) $('v-' + v).classList.remove('on'); renderLink(); return; }
   if (S.view !== 'setup' && !S.draw) S.view = 'setup';
   for (const v of ['setup', 'reveal', 'audit']) $('v-' + v).classList.toggle('on', S.view === v);
   for (const sp of document.querySelectorAll('#steps span')) sp.classList.toggle('on', sp.dataset.s === S.view);
@@ -260,6 +364,8 @@ function renderSetup() {
       <button class="x" data-del="${i}" type="button" aria-label="Remover">×</button>
     </div>`).join('');
   $('tpl').value = S.tpl;
+  $('tplLink').value = S.tplLink;
+  $('baseUrl').value = S.baseUrl || defaultBase();
   $('setupErr').textContent = '';
 }
 $('rows').addEventListener('input', e => {
@@ -286,6 +392,9 @@ $('bulkAdd').onclick = () => {
   $('bulk').value = ''; save(); renderSetup(); toast(lines.length + ' pessoa(s) adicionada(s)');
 };
 $('tpl').addEventListener('input', e => { S.tpl = e.target.value; save(); });
+$('tplLink').addEventListener('input', e => { S.tplLink = e.target.value; save(); });
+$('baseUrl').addEventListener('input', e => { S.baseUrl = e.target.value.trim() === defaultBase() ? '' : e.target.value; save(); });
+$('tplLinkReset').onclick = () => { S.tplLink = DEFAULT_TPL_LINK; S.baseUrl = ''; save(); renderSetup(); };
 $('tplReset').onclick = () => { S.tpl = DEFAULT_TPL; save(); $('tpl').value = S.tpl; };
 
 $('doDraw').onclick = () => {
@@ -323,7 +432,18 @@ function renderReveal() {
         <div class="who serif">${esc(d.names[i])}</div>
         <button class="red" id="revealBtn" type="button">Revelar meu amigo secreto</button>
         <p class="k" style="margin:14px 0 0">Só ${esc(d.names[i])} deve olhar a tela agora.</p>
-      </div>`;
+        <div class="send">
+          <div class="k">Ou mande um link para ${esc(d.names[i])} descobrir sozinho(a):</div>
+          <div class="actions">
+            ${d.phones[i] ? `<a class="btn wa" id="waLinkBtn" href="${esc('https://wa.me/' + d.phones[i] + '?text=' + encodeURIComponent(linkMsg(i)))}" target="_blank" rel="noopener">Enviar link pelo WhatsApp</a>` : ''}
+            <button class="ghost" id="copyLink" type="button">Copiar ${d.phones[i] ? 'mensagem com link' : 'link'}</button>
+          </div>
+        </div>
+      </div>
+      ${S.seen.length >= n ? '<div class="all">Todo mundo já viu ou recebeu o link. Bom Natal!</div>' : ''}`;
+    const markSent = () => { if (!S.seen.includes(i)) { S.seen.push(i); save(); } setTimeout(renderReveal, 400); };
+    if ($('waLinkBtn')) $('waLinkBtn').addEventListener('click', markSent);
+    $('copyLink').onclick = () => { copy(d.phones[i] ? linkMsg(i) : personLink(i)); markSent(); };
     snow($('snowT'), 30, i + 3);
     $('revealBtn').onclick = () => { S.shown = true; if (!S.seen.includes(i)) S.seen.push(i); save(); renderReveal(); };
   } else {
@@ -342,21 +462,25 @@ function renderReveal() {
              : `<p class="hint" style="margin:0">Sem WhatsApp cadastrado. Tire um print deste cartão e mande para ${esc(d.names[i])}.</p>`}
       </div>
       <div class="actions">
-        <button id="nextBtn" type="button">${S.seen.length >= n ? 'Ver resultado completo' : 'Esconder e chamar o próximo'}</button>
+        <button class="ghost" data-img id="imgBtn" type="button">Baixar imagem do cartão</button>
+      </div>
+      <div class="actions">
+        <button id="nextBtn" type="button">${S.seen.length >= n ? 'Esconder' : 'Esconder e chamar o próximo'}</button>
         <button class="ghost" id="hideBtn" type="button">Esconder</button>
       </div>`;
     snow($('snowR'), 30, i + 11);
     if (ph) $('copyMsg').onclick = () => copy(msgFor(i));
+    $('imgBtn').onclick = () => saveCard(d.names[i], d.names[d.to[i]]);
+    checkDlButtons();
     $('hideBtn').onclick = () => { S.shown = false; save(); renderReveal(); };
     $('nextBtn').onclick = () => {
       S.shown = false;
-      if (S.seen.length >= n) { go('audit'); return; }
       // próximo que ainda não viu, a partir do atual
       for (let k = 1; k <= n; k++) { const j = (i + k) % n; if (!S.seen.includes(j)) { S.cur = j; break; } }
       save(); renderReveal(); window.scrollTo(0, 0);
     };
   }
-  $('progTxt').textContent = `${S.seen.length} de ${n} já viram`;
+  $('progTxt').textContent = `${S.seen.length} de ${n} já viram ou receberam o link`;
   $('progBar').style.width = (100 * S.seen.length / n) + '%';
   $('chips').innerHTML = d.names.map((nm, k) =>
     `<button type="button" data-k="${k}" class="${S.seen.includes(k) ? 'done' : ''} ${k === i ? 'cur' : ''}">${esc(nm)}</button>`).join('');
@@ -365,7 +489,6 @@ $('chips').addEventListener('click', e => {
   const k = e.target.dataset.k; if (k === undefined) return;
   S.cur = +k; S.shown = false; save(); renderReveal(); window.scrollTo(0, 0);
 });
-$('toAudit').onclick = () => go('audit');
 
 /* ---------- 3. auditoria ---------- */
 function auditText() {
@@ -417,23 +540,60 @@ function drawDiagram() {
 const ro = new ResizeObserver(() => { if (S.view === 'audit') drawDiagram(); }); ro.observe($('diagram'));
 $('copyTxt').onclick = () => copy(auditText());
 $('copyCsv').onclick = () => copy(auditCsv());
-$('dlTxt').onclick = async () => {
-  const filename = `amigo-secreto-nogue-${S.draw.id}.txt`;
-  if (window.claude && window.claude.use) { // dentro do Claude: usa o download do visualizador
-    try {
-      const dl = await window.claude.use('downloads');
-      if (dl) { await dl.save({filename, data: auditText()}); return; }
-    } catch (e) { toast('Não deu para baixar. Use "Copiar lista".'); return; }
-  }
-  const blob = new Blob(['﻿' + auditText()], {type: 'text/plain;charset=utf-8'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = filename; document.body.appendChild(a); a.click(); a.remove();
-  toast('Se o download não começar, use "Copiar lista".');
-};
+$('dlTxt').onclick = () => saveFile(`amigo-secreto-nogue-${S.draw.id}.txt`, auditText());
 $('backReveal').onclick = () => go('reveal');
 $('newDraw').onclick = () => $('confirmBox').classList.add('on');
 $('confirmNo').onclick = () => $('confirmBox').classList.remove('on');
 $('confirmYes').onclick = () => { S.draw = null; S.seen = []; S.cur = 0; S.shown = false; go('setup'); };
+
+/* página do link individual */
+function renderLink() {
+  const st = $('linkStage');
+  if (!LINK.shown) {
+    st.innerHTML = `
+      <div class="turn">
+        <svg aria-hidden="true" id="snowL"></svg>
+        <div class="k">Olá,</div>
+        <div class="who serif">${esc(LINK.name)}</div>
+        <button class="red" id="lReveal" type="button">Revelar meu amigo secreto</button>
+        <p class="k" style="margin:14px 0 0">Não deixe ninguém olhar a tela!</p>
+      </div>`;
+    snow($('snowL'), 30, 4);
+    $('lReveal').onclick = () => { LINK.shown = true; renderLink(); };
+  } else {
+    st.innerHTML = `
+      <div class="reveal">
+        <svg aria-hidden="true" id="snowL2"></svg>
+        <div class="from">${esc(LINK.name)}, seu amigo secreto é</div>
+        <div class="name serif">${esc(LINK.friend)}</div>
+        <div class="tag">Amigo secreto da família Nogue</div>
+        <div class="foot">A entrega dos presentes será na ceia de Natal, no dia 24!</div>
+      </div>
+      <div class="actions">
+        <button class="ghost" data-img id="lImg" type="button">Baixar imagem</button>
+        <button class="ghost" id="lHide" type="button">Esconder</button>
+      </div>
+      <p class="hint">Guarde segredo! Se precisar ver de novo, é só abrir o link outra vez.</p>`;
+    snow($('snowL2'), 30, 9);
+    $('lImg').onclick = () => saveCard(LINK.name, LINK.friend);
+    $('lHide').onclick = () => { LINK.shown = false; renderLink(); };
+    checkDlButtons();
+  }
+}
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#juiz') { if (S.draw) go('audit'); return; }
+  LINK = readToken(location.hash); render();
+});
+
+/* acesso discreto ao resultado: tocar 5 vezes no título (ou abrir com #juiz) */
+let taps = 0, tapT;
+$('title').addEventListener('click', () => {
+  if (LINK || !S.draw) return;
+  taps++; clearTimeout(tapT); tapT = setTimeout(() => taps = 0, 1500);
+  if (taps >= 5) { taps = 0; go('audit'); }
+});
+if (location.hash === '#juiz' && S.draw) S.view = 'audit';
+else if (S.view === 'audit') S.view = 'reveal'; // nunca reabre direto no resultado
 
 render();
 }
