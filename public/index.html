@@ -101,6 +101,20 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:var(--line);vertical-align:middle}
 .dot.sent{background:var(--gold)}.dot.opened{background:#e58e26}.dot.revealed{background:var(--wa)}
 .center{text-align:center}
+#party{position:fixed;inset:0;z-index:50;background:var(--pine);color:#fff;display:none;flex-direction:column;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+#party.on{display:flex}
+body.party{overflow:hidden}
+#party .pin{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px;position:relative;width:100%;max-width:560px;margin:0 auto}
+#party .pin>*:not(svg){position:relative}
+#party svg.bgsnow{position:fixed;inset:0;width:100%;height:100%;opacity:.28;pointer-events:none}
+#party .who{font-size:clamp(48px,14vw,84px);margin:4px 0 26px;overflow-wrap:anywhere}
+#party .k{color:#d8e6df;font-size:17px}
+#party button.red,#party button.gold{font-size:19px;min-height:60px;padding:14px 30px;border-radius:16px}
+#party button.gold{background:var(--gold);color:#1b1b1b}
+#party .reveal{width:100%;margin-bottom:22px}
+#party .exit{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;z-index:2;background:rgba(255,255,255,.12);color:#fff;min-height:44px;padding:6px 14px;font-size:14px;font-weight:500}
+#party .count{position:fixed;top:max(18px,env(safe-area-inset-top));left:16px;font-size:14px;color:#d8e6df;z-index:2}
+.start{width:100%;font-size:19px;min-height:60px}
 </style>
 </head>
 <body>
@@ -167,6 +181,10 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
   <!-- 2. Revelação -->
   <section id="v-reveal">
     <div class="big">
+      <div id="startWrap">
+      <button class="red start" id="startParty" type="button">Começar sorteio</button>
+      <p class="hint">Abre em tela cheia só com o cartão. Cada pessoa revela o dela, esconde e passa o celular. Quem já recebeu o link fica de fora.</p>
+      </div>
       <div id="stage"></div>
       <div class="card">
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
@@ -230,6 +248,7 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
     </div>
   </section>
 </main>
+<div id="party" role="dialog" aria-label="Sorteio"></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -451,6 +470,7 @@ const stateOf = p => p.revealedAt ? 'revealed' : p.openedAt ? 'opened' : p.sentA
 const stateTxt = p => p.revealedAt ? `<b>já sabe</b> · ${hhmm(p.revealedAt)}` : p.openedAt ? `abriu o link · ${hhmm(p.openedAt)}` : p.sentAt ? `link enviado · ${hhmm(p.sentAt)}` : 'ainda não';
 function renderStatus() {
   const ppl = D.people, n = ppl.length, done = ppl.filter(p => p.revealedAt).length;
+  $('startWrap').hidden = !ppl.some(p => !p.revealedAt && !p.sentAt);
   $('progTxt').textContent = `${done} de ${n} já sabem quem tiraram`;
   $('progBar').style.width = (100 * done / n) + '%';
   $('statusList').innerHTML = ppl.map((p, k) =>
@@ -548,6 +568,76 @@ setInterval(async () => {
   if (LINKCODE || VIEW !== 'reveal' || SHOWN || document.hidden) return;
   try { await loadDraw(); if (VIEW === 'reveal' && !SHOWN && D) renderStatus(); } catch (e) {}
 }, 15000);
+
+/* ---------- modo "passar o celular": tela cheia, só o cartão ---------- */
+let PARTY = null; // {friend} quando a pessoa da vez já revelou
+const pending = () => D.people.map((p, i) => i).filter(i => !D.people[i].revealedAt && !D.people[i].sentAt);
+function nextPending(from) {
+  const n = D.people.length;
+  for (let k = 0; k < n; k++) { const j = (from + k) % n; if (!D.people[j].revealedAt && !D.people[j].sentAt) return j; }
+  return -1;
+}
+async function startParty() {
+  try { await loadDraw(); } catch (e) {}
+  if (!D) return;
+  PARTY = {friend: null};
+  const j = nextPending(S.cur); if (j >= 0) S.cur = j;
+  document.body.classList.add('party'); $('party').classList.add('on');
+  try { await document.documentElement.requestFullscreen?.({navigationUI: 'hide'}); } catch (e) {}
+  renderParty();
+}
+function stopParty() {
+  PARTY = null; document.body.classList.remove('party'); $('party').classList.remove('on'); $('party').innerHTML = '';
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  renderReveal();
+}
+function renderParty() {
+  const el = $('party'), left = pending().length, total = D.people.length;
+  const exit = '<button class="exit" id="pExit" type="button">Sair</button>';
+  const j = PARTY.friend ? S.cur : nextPending(S.cur);
+  if (j < 0) {
+    el.innerHTML = `${exit}<svg class="bgsnow" aria-hidden="true" id="pSnow"></svg>
+      <div class="pin"><div class="who serif" style="margin-bottom:10px">Todo mundo já tirou!</div>
+      <div class="k" style="margin-bottom:26px">Agora é só esperar a ceia do dia 24. Feliz Natal!</div>
+      <button class="gold" id="pDone" type="button">Voltar</button></div>`;
+    $('pDone').onclick = stopParty;
+  } else if (!PARTY.friend) {
+    S.cur = j; save();
+    const p = D.people[j];
+    el.innerHTML = `${exit}<div class="count">Faltam ${left} de ${total}</div><svg class="bgsnow" aria-hidden="true" id="pSnow"></svg>
+      <div class="pin">
+        <div class="k">Vez de</div>
+        <div class="who serif">${esc(p.name)}</div>
+        <button class="red" id="pReveal" type="button">Revelar meu amigo secreto</button>
+        <div class="k" style="margin-top:16px;font-size:15px">Só ${esc(p.name)} deve olhar a tela agora.</div>
+      </div>`;
+    $('pReveal').onclick = async () => {
+      $('pReveal').disabled = true;
+      try {
+        const res = await fetch(`/api/r/${p.code}/reveal`, {method: 'POST'}), r = await res.json();
+        if (!res.ok) throw new Error(r.error || 'Erro');
+        p.revealedAt = p.revealedAt || new Date().toISOString(); p.openedAt = p.openedAt || p.revealedAt;
+        PARTY.friend = r.friend; renderParty();
+      } catch (e) { toast('Não deu para revelar: ' + e.message); $('pReveal').disabled = false; }
+    };
+  } else {
+    const p = D.people[S.cur];
+    el.innerHTML = `${exit}<svg class="bgsnow" aria-hidden="true" id="pSnow"></svg>
+      <div class="pin">
+        <div class="reveal">
+          <div class="from">${esc(p.name)}, seu amigo secreto é</div>
+          <div class="name serif">${esc(PARTY.friend)}</div>
+          <div class="tag">Amigo secreto da família Nogue</div>
+          <div class="foot">A entrega dos presentes será na ceia de Natal, no dia 24!</div>
+        </div>
+        <button class="gold" id="pHide" type="button">${left ? 'Esconder e passar para o próximo' : 'Esconder'}</button>
+      </div>`;
+    $('pHide').onclick = () => { PARTY.friend = null; renderParty(); };
+  }
+  snow($('pSnow'), 50, S.cur + 21);
+  $('pExit').onclick = stopParty;
+}
+$('startParty').onclick = startParty;
 
 /* ---------- 3. auditoria ---------- */
 function auditText() {
