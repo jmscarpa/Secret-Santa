@@ -1,15 +1,42 @@
 # Amigo secreto da família Nogue
 
-App simples (um único `index.html`, sem servidor) para sortear o amigo secreto.
+Página única (`public/index.html`) servida por um servidor Node pequeno (`server.js`), com o sorteio guardado no Postgres.
 
-1. **Participantes**: cadastre nomes e, se quiser, o WhatsApp de cada um (ou cole uma lista `Nome, telefone`).
-2. **Sorteio**: ninguém tira a si mesmo. O sorteio usa `crypto.getRandomValues` e fica salvo no navegador.
-3. **Revelação**: o app mostra o nome de quem é a vez; a pessoa toca em "Revelar" e vê quem tirou.
-   Com WhatsApp, aparece o botão "Enviar pelo WhatsApp" (link `wa.me` com a mensagem pronta). Sem WhatsApp, o cartão serve para tirar print
-   ou pode ser baixado como imagem (PNG 1080×1350).
-   - **Link individual**: em vez de revelar no aparelho do juiz, dá para mandar a cada pessoa um link que mostra só o amigo secreto dela.
-     O resultado vai codificado (e embaralhado) no próprio link, depois do `#r-`, então não precisa de servidor.
-4. **Resultado (só o juiz)**: escondido. Para abrir, toque 5 vezes no título ou abra a página com `#juiz` no fim do endereço.
-   Mostra lista e diagrama de quem tirou quem, com opções de copiar (texto/CSV) e baixar, para auditoria.
+## Como funciona
 
-Para usar, abra o `index.html` no navegador (ou publique no GitHub Pages).
+1. **Entrada do juiz**: só quem tem a senha (`JUDGE_PASSWORD`) organiza o sorteio. Funciona em qualquer aparelho.
+2. **Participantes**: nomes e WhatsApp opcional (ou cole uma lista `Nome, telefone`).
+3. **Sorteio**: feito no servidor com `crypto.randomInt`. Ninguém tira a si mesmo.
+4. **Revelação**, de dois jeitos:
+   - no aparelho do juiz: "Vez de FULANO", a pessoa toca em Revelar e vê o cartão (com botão de WhatsApp e de imagem);
+   - por link individual (`/r/<código>`): o link tem só um código, o resultado fica no servidor.
+5. **Acompanhamento**: o juiz vê quem já recebeu o link, quem abriu e quem já sabe quem tirou, sem ver os pares.
+6. **Editar participantes**: corrigir nome ou telefone mantém o sorteio. Adicionar ou tirar alguém pede um sorteio novo.
+7. **Refazer o sorteio**: sorteia de novo com as mesmas pessoas. Os links antigos deixam de funcionar.
+8. **Resultado (só o juiz)**: escondido. Toque 5 vezes no título (ou abra com `#juiz`). Tem lista, diagrama, cópia e download em CSV.
+   Sorteios antigos continuam no banco (`archived_at` preenchido) para auditoria.
+
+## Rodar
+
+Variáveis de ambiente:
+
+| Variável | Obrigatória | O que é |
+| --- | --- | --- |
+| `DATABASE_URL` | sim | Conexão do Postgres, ex.: `postgres://user:senha@host:5432/banco` |
+| `JUDGE_PASSWORD` | sim | Senha do juiz |
+| `PORT` | não | Porta HTTP (padrão `3000`) |
+| `DATABASE_SSL` | não | `true` para conectar com SSL |
+
+```sh
+npm install
+DATABASE_URL=postgres://... JUDGE_PASSWORD=... npm start
+```
+
+As tabelas (`santa_draws` e `santa_participants`) são criadas sozinhas na primeira vez.
+
+## Coolify
+
+1. No recurso do app, troque o build pack de **Static** para **Dockerfile** (o `Dockerfile` está na raiz).
+2. Porta exposta: `3000`.
+3. Em Environment Variables, coloque `DATABASE_URL` (use a URL interna do Postgres que já roda no Coolify) e `JUDGE_PASSWORD`.
+4. Faça o deploy. O health check fica em `/health`.

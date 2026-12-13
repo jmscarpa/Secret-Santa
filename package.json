@@ -1,0 +1,16 @@
+{
+  "name": "amigo-secreto-nogue",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Amigo secreto da família Nogue: página + API com Postgres",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "8.13.1"
+  }
+}
