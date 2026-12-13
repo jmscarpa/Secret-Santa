@@ -224,7 +224,7 @@ body.party{overflow:hidden}
       <table><thead><tr><th>Quem</th><th></th><th>Tirou</th></tr></thead><tbody id="auditBody"></tbody></table>
       <div class="gap"></div>
       <h2 style="font-size:22px">Diagrama</h2>
-      <p class="hint">Cada seta sai de quem tirou e aponta para quem foi tirado.</p>
+      <p class="hint">Cada seta sai de quem tirou e aponta para quem foi tirado. O sorteio pode formar mais de uma roda fechada: cada roda aparece separada.</p>
       <svg id="diagram" role="img" aria-label="Diagrama de quem tirou quem"></svg>
       <div class="actions">
         <button id="copyTxt" type="button">Copiar lista</button>
@@ -664,25 +664,43 @@ async function renderAudit() {
 function drawDiagram() {
   const svg = $('diagram'); if (!AUDIT || !svg.clientWidth) return;
   const ppl = AUDIT.people, n = ppl.length, idx = new Map(ppl.map((p, i) => [p.name, i])), to = ppl.map(p => idx.get(p.target));
-  // ordena os nós seguindo os ciclos, para as setas ficarem entre vizinhos
-  const order = [], used = new Set();
-  for (let s = 0; s < n; s++) { let c = s; while (!used.has(c)) { used.add(c); order.push(c); c = to[c]; } }
-  const pos = []; order.forEach((v, k) => pos[v] = k);
-  const W = svg.clientWidth, H = Math.min(Math.max(W, 320), 560);
-  const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 62, nr = 7;
+  // separa o sorteio em ciclos (grupos fechados de quem tira quem); cada ciclo vira uma roda própria
+  const cycles = [], used = new Set();
+  for (let s = 0; s < n; s++) { if (used.has(s)) continue; const c = []; let v = s; while (!used.has(v)) { used.add(v); c.push(v); v = to[v]; } cycles.push(c); }
+  cycles.sort((a, b) => b.length - a.length);
+  const W = svg.clientWidth, nr = 7, padX = 70, padY = 34, gap = 10;
+  // raio de cada roda pelo número de pessoas, sem passar da largura
+  const maxR = Math.max(40, (W - 2 * padX) / 2);
+  const rings = cycles.map(c => ({c, r: Math.min(maxR, Math.max(c.length === 2 ? 36 : 46, 78 * c.length / (2 * Math.PI)))}));
+  // distribui as rodas em linhas
+  let x = 0, y = 0, rowH = 0, row = [];
+  const rows = [];
+  for (const g of rings) {
+    const w = 2 * g.r + 2 * padX, h = 2 * g.r + 2 * padY;
+    if (row.length && x + w > W) { rows.push({row, w: x - gap, h: rowH}); y += rowH + gap; x = 0; rowH = 0; row = []; }
+    g.x = x + w / 2; g.y = y + h / 2; g.w = w; row.push(g); x += w + gap; rowH = Math.max(rowH, h);
+  }
+  if (row.length) rows.push({row, w: x - gap, h: rowH});
+  let yy = 0;
+  for (const rw of rows) { const off = (W - rw.w) / 2; for (const g of rw.row) { g.x += off; g.y = yy + rw.h / 2; } yy += rw.h + gap; }
+  const H = Math.max(120, yy - gap);
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
-  const pt = v => { const a = -Math.PI / 2 + 2 * Math.PI * pos[v] / n; return [cx + R * Math.cos(a), cy + R * Math.sin(a), a]; };
+  const P = [];
+  for (const g of rings) g.c.forEach((v, k) => { const a = -Math.PI / 2 + 2 * Math.PI * k / g.c.length; P[v] = [g.x + g.r * Math.cos(a), g.y + g.r * Math.sin(a), a, g]; });
   let edges = '', nodes = '';
   for (let i = 0; i < n; i++) {
-    const [x1, y1] = pt(i), [x2, y2] = pt(to[i]);
+    const [x1, y1, , g] = P[i], [x2, y2] = P[to[i]];
     const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
     const sx = x1 + dx / L * (nr + 2), sy = y1 + dy / L * (nr + 2), ex = x2 - dx / L * (nr + 4), ey = y2 - dy / L * (nr + 4);
-    const mx = (sx + ex) / 2 - dy / L * 14, my = (sy + ey) / 2 + dx / L * 14;
+    // a curva sempre para fora da roda
+    let ox = -dy / L, oy = dx / L; const mx0 = (sx + ex) / 2, my0 = (sy + ey) / 2;
+    if ((mx0 + ox - g.x) ** 2 + (my0 + oy - g.y) ** 2 < (mx0 - ox - g.x) ** 2 + (my0 - oy - g.y) ** 2) { ox = -ox; oy = -oy; }
+    const bend = g.c.length === 2 ? 22 : L * 0.18, mx = mx0 + ox * bend, my = my0 + oy * bend;
     edges += `<path d="M${sx.toFixed(1)},${sy.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}" fill="none" stroke="var(--red)" stroke-width="2" marker-end="url(#ah)"/>`;
   }
   for (let i = 0; i < n; i++) {
-    const [x, y, a] = pt(i), c = Math.cos(a), s = Math.sin(a);
-    const lx = x + c * 14, ly = y + s * 14 + (s > 0.3 ? 10 : s < -0.3 ? -4 : 4);
+    const [x, y, a] = P[i], c = Math.cos(a), s = Math.sin(a);
+    const lx = x + c * 16, ly = y + s * 16 + (s > 0.3 ? 10 : s < -0.3 ? -4 : 4);
     const anchor = c > 0.25 ? 'start' : c < -0.25 ? 'end' : 'middle';
     nodes += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${nr}" fill="var(--pine2)" stroke="var(--gold)" stroke-width="2"/>
       <text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" font-size="13" font-weight="600" fill="var(--ink)">${esc(ppl[i].name)}</text>`;
