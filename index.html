@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amigo secreto da família Nogue</title>
+<meta name="claude:search" content="Sorteio de amigo secreto de Natal no celular. O organizador cadastra nomes e WhatsApp, faz o sorteio, e cada participante revela quem tirou, um de cada vez, com botão para enviar a mensagem pelo WhatsApp. No final há uma lista e um diagrama de quem tirou quem para auditoria.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fbf7f2,#0c1f19);
+  --card:light-dark(#ffffff,#132c24);
+  --ink:light-dark(#1b1b1b,#f3efe7);
+  --mute:light-dark(#5f5a53,#b7c2bb);
+  --line:light-dark(#e6ddd2,#244238);
+  --pine:#0f3b2e;--pine2:#174d3c;
+  --red:#c8102e;--red2:#a00c24;
+  --gold:#f2c14e;
+  --wa:#1fa855;
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.serif{font-family:"DM Serif Display",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+header{background:var(--pine);color:#fff;padding:22px 16px 26px;position:relative;overflow:hidden}
+header .in{max-width:760px;margin:0 auto;position:relative;z-index:1}
+header h1{font-size:clamp(30px,7vw,46px)}
+header p{margin:6px 0 0;color:#d8e6df}
+header svg.snow{position:absolute;inset:0;width:100%;height:100%;opacity:.35}
+main{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+.steps{display:flex;gap:6px;margin:16px 0 0;flex-wrap:wrap}
+.steps span{font-size:13px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.12);color:#d8e6df}
+.steps span.on{background:var(--gold);color:#1b1b1b;font-weight:600}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+h2{font-size:28px;margin:0 0 6px}
+p.lead{color:var(--mute);margin:0 0 16px}
+label{font-size:14px;font-weight:600;display:block;margin:0 0 4px}
+input,textarea{font:inherit;font-size:16px;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:110px;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button,.btn{font:inherit;font-weight:600;min-height:48px;padding:10px 18px;border-radius:12px;border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:var(--pine2);color:#fff}
+button.red{background:var(--red)}button.red:hover{background:var(--red2)}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.small{min-height:44px;padding:6px 12px;font-size:14px}
+.btn.wa{background:var(--wa);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 44px;gap:8px;align-items:center;margin-bottom:8px}
+.row .x{min-height:44px;width:44px;padding:0;background:transparent;color:var(--mute);border:1px solid var(--line);font-size:20px}
+.heads{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 44px;gap:8px;font-size:13px;color:var(--mute);margin-bottom:4px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.actions.end{justify-content:flex-end}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.err{color:var(--red);font-weight:600;margin:10px 0 0;min-height:1.2em}
+.big{display:flex;flex-direction:column;gap:14px}
+.turn{background:var(--pine);color:#fff;border-radius:20px;padding:28px 20px;text-align:center;position:relative;overflow:hidden}
+.turn .who{font-size:clamp(40px,11vw,64px);margin:6px 0 18px;overflow-wrap:anywhere}
+.turn .k{color:#d8e6df;font-size:15px}
+.turn button.red{font-size:18px;min-height:56px;padding:12px 26px}
+.reveal{background:var(--red);color:#fff;border-radius:20px;padding:30px 20px 26px;text-align:center;position:relative;overflow:hidden}
+.reveal .tag{color:#ffe3a3;font-size:15px}
+.reveal .name{font-size:clamp(46px,13vw,78px);margin:10px 0 14px;color:#fff;overflow-wrap:anywhere}
+.reveal .from{font-size:18px}
+.reveal .foot{margin-top:18px;padding-top:14px;border-top:1px dashed rgba(255,255,255,.45);font-size:15px;color:#ffe3a3}
+.reveal svg,.turn svg{position:absolute;inset:0;width:100%;height:100%;opacity:.28;pointer-events:none}
+.reveal>*:not(svg),.turn>*:not(svg){position:relative}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button{min-height:36px;padding:4px 12px;font-size:14px;font-weight:500;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:99px}
+.chips button.done{background:var(--pine2);color:#fff;border-color:var(--pine2)}
+.chips button.cur{outline:2px solid var(--gold)}
+.prog{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:8px 0 4px}
+.prog i{display:block;height:100%;background:var(--gold)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.arrow{color:var(--red);font-weight:700;width:28px;text-align:center}
+#diagram{width:100%;display:block;margin-top:6px}
+.meta{font-size:13px;color:var(--mute);margin:8px 0 0}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;white-space:pre-wrap;overflow-x:auto;max-height:240px}
+.confirm{display:none;margin-top:10px;padding:12px;border:1px solid var(--red);border-radius:12px}
+.confirm.on{display:block}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1b1b1b;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.gap{height:16px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media(max-width:480px){.row,.heads{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}}
+</style>
+</head>
+<body>
+<header>
+  <svg class="snow" aria-hidden="true" id="snowHead"></svg>
+  <div class="in">
+    <h1>Amigo secreto da família Nogue</h1>
+    <p>Sorteio de Natal, com entrega dos presentes na ceia do dia 24.</p>
+    <div class="steps" id="steps"><span data-s="setup">1. Participantes</span><span data-s="reveal">2. Revelação</span><span data-s="audit">3. Resultado</span></div>
+  </div>
+</header>
+
+<main>
+  <!-- 1. Cadastro -->
+  <section id="v-setup">
+    <div class="card">
+      <h2>Quem participa?</h2>
+      <p class="lead">Coloque o nome de cada pessoa. O WhatsApp é opcional: com ele, aparece um botão para mandar o resultado direto.</p>
+      <div class="heads"><span>Nome</span><span>WhatsApp (opcional)</span><span></span></div>
+      <div id="rows"></div>
+      <div class="actions">
+        <button class="ghost small" id="addRow" type="button">+ Adicionar pessoa</button>
+      </div>
+      <details>
+        <summary>Colar uma lista de uma vez</summary>
+        <p class="hint">Uma pessoa por linha, no formato <b>Nome, telefone</b>. O telefone pode ficar de fora.</p>
+        <textarea id="bulk" placeholder="Maria, 11 98765-4321&#10;José&#10;Ana, 21 99999-0000"></textarea>
+        <div class="actions"><button class="ghost small" id="bulkAdd" type="button">Adicionar à lista</button></div>
+      </details>
+      <details>
+        <summary>Mensagem do WhatsApp</summary>
+        <p class="hint">Use <b>{nome}</b> para quem recebe a mensagem e <b>{amigo}</b> para quem ela tirou. Texto entre *asteriscos* fica em negrito no WhatsApp.</p>
+        <textarea id="tpl"></textarea>
+        <div class="actions"><button class="ghost small" id="tplReset" type="button">Voltar ao texto padrão</button></div>
+      </details>
+      <p class="err" id="setupErr" role="alert"></p>
+      <div class="actions end">
+        <button class="red" id="doDraw" type="button">Fazer o sorteio</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Revelação -->
+  <section id="v-reveal">
+    <div class="big">
+      <div id="stage"></div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
+          <b id="progTxt"></b><span class="hint" style="margin:0">Toque num nome para ir direto para a vez dele</span>
+        </div>
+        <div class="prog"><i id="progBar"></i></div>
+        <div class="chips" id="chips"></div>
+        <div class="actions">
+          <button class="ghost small" id="toAudit" type="button">Ver resultado completo (só o juiz)</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Auditoria -->
+  <section id="v-audit">
+    <div class="card">
+      <h2>Quem tirou quem</h2>
+      <p class="lead">Registro completo do sorteio para auditoria. Guarde uma cópia.</p>
+      <p class="meta" id="auditMeta"></p>
+      <div class="gap"></div>
+      <table><thead><tr><th>Quem</th><th></th><th>Tirou</th></tr></thead><tbody id="auditBody"></tbody></table>
+      <div class="gap"></div>
+      <h2 style="font-size:22px">Diagrama</h2>
+      <p class="hint">Cada seta sai de quem tirou e aponta para quem foi tirado.</p>
+      <svg id="diagram" role="img" aria-label="Diagrama de quem tirou quem"></svg>
+      <div class="actions">
+        <button id="copyTxt" type="button">Copiar lista</button>
+        <button class="ghost" id="copyCsv" type="button">Copiar como planilha (CSV)</button>
+        <button class="ghost" id="dlTxt" type="button">Baixar arquivo</button>
+      </div>
+      <pre id="auditTxt"></pre>
+      <div class="actions">
+        <button class="ghost small" id="backReveal" type="button">Voltar para a revelação</button>
+        <button class="ghost small" id="newDraw" type="button">Novo sorteio</button>
+      </div>
+      <div class="confirm" id="confirmBox">
+        <b>Apagar este sorteio e começar de novo?</b>
+        <p class="hint">A lista de participantes continua, mas o resultado atual some. Se alguém já viu quem tirou, vai precisar ver de novo.</p>
+        <div class="actions">
+          <button class="red small" id="confirmYes" type="button">Sim, apagar e voltar</button>
+          <button class="ghost small" id="confirmNo" type="button">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const KEY = 'amigo-secreto-nogue-v1';
+const DEFAULT_TPL = 'Olá {nome}!\n\nSeu amigo secreto da família Nogue é: *{amigo}*\n\nA entrega dos presentes será na ceia de Natal no dia 24!';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let S = { view: 'setup', people: [{name:'',phone:''},{name:'',phone:''},{name:'',phone:''}], tpl: DEFAULT_TPL, draw: null, cur: 0, shown: false, seen: [] };
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+/* ---------- utilidades ---------- */
+function rnd(n) { // inteiro aleatório em [0, n) com crypto
+  const a = new Uint32Array(1), lim = Math.floor(0x100000000 / n) * n;
+  do crypto.getRandomValues(a); while (a[0] >= lim);
+  return a[0] % n;
+}
+function derangement(n) { // permutação sem pontos fixos, uniforme (rejeição)
+  for (;;) {
+    const p = [...Array(n).keys()];
+    for (let i = n - 1; i > 0; i--) { const j = rnd(i + 1); [p[i], p[j]] = [p[j], p[i]]; }
+    if (p.every((v, i) => v !== i)) return p;
+  }
+}
+function normPhone(s) {
+  let d = String(s || '').replace(/\D/g, '');
+  if (!d) return '';
+  d = d.replace(/^0+/, '');
+  if (d.length === 10 || d.length === 11) d = '55' + d; // número brasileiro sem DDI
+  return d;
+}
+function fmtPhone(d) {
+  const m = d.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : '+' + d;
+}
+function msgFor(i) {
+  const d = S.draw;
+  return (S.tpl || DEFAULT_TPL).replaceAll('{nome}', d.names[i]).replaceAll('{amigo}', d.names[d.to[i]]);
+}
+function waLink(i) {
+  return `https://wa.me/${S.draw.phones[i]}?text=${encodeURIComponent(msgFor(i))}`;
+}
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); }
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast('Copiado!'); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove(); toast(ok ? 'Copiado!' : 'Não deu para copiar. Selecione o texto abaixo.');
+  }
+}
+function snow(svg, n, seed) { // flocos decorativos
+  let s = seed;
+  const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none');
+  svg.innerHTML = Array.from({length: n}, () => `<circle cx="${(r()*100).toFixed(1)}" cy="${(r()*100).toFixed(1)}" r="${(0.3 + r()*0.9).toFixed(2)}" fill="#fff"/>`).join('');
+}
+snow($('snowHead'), 40, 7);
+
+/* ---------- navegação ---------- */
+function go(v) { S.view = v; save(); render(); window.scrollTo(0, 0); }
+function render() {
+  if (S.view !== 'setup' && !S.draw) S.view = 'setup';
+  for (const v of ['setup', 'reveal', 'audit']) $('v-' + v).classList.toggle('on', S.view === v);
+  for (const sp of document.querySelectorAll('#steps span')) sp.classList.toggle('on', sp.dataset.s === S.view);
+  if (S.view === 'setup') renderSetup();
+  if (S.view === 'reveal') renderReveal();
+  if (S.view === 'audit') renderAudit();
+}
+
+/* ---------- 1. cadastro ---------- */
+function renderSetup() {
+  $('rows').innerHTML = S.people.map((p, i) => `
+    <div class="row">
+      <input id="n${i}" data-i="${i}" data-f="name" value="${esc(p.name)}" placeholder="Nome" autocomplete="off" aria-label="Nome da pessoa ${i + 1}">
+      <input id="p${i}" data-i="${i}" data-f="phone" value="${esc(p.phone)}" placeholder="11 98765-4321" inputmode="tel" autocomplete="off" aria-label="WhatsApp da pessoa ${i + 1}">
+      <button class="x" data-del="${i}" type="button" aria-label="Remover">×</button>
+    </div>`).join('');
+  $('tpl').value = S.tpl;
+  $('setupErr').textContent = '';
+}
+$('rows').addEventListener('input', e => {
+  const t = e.target; if (!t.dataset.f) return;
+  S.people[+t.dataset.i][t.dataset.f] = t.value; save();
+});
+$('rows').addEventListener('click', e => {
+  const i = e.target.dataset.del; if (i === undefined) return;
+  S.people.splice(+i, 1); if (!S.people.length) S.people.push({name:'',phone:''});
+  save(); renderSetup();
+});
+$('rows').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset.f === 'phone') { e.preventDefault(); $('addRow').click(); }
+});
+$('addRow').onclick = () => { S.people.push({name:'',phone:''}); save(); renderSetup(); $('n' + (S.people.length - 1)).focus(); };
+$('bulkAdd').onclick = () => {
+  const lines = $('bulk').value.split('\n').map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return;
+  S.people = S.people.filter(p => p.name.trim() || p.phone.trim());
+  for (const l of lines) {
+    const m = l.match(/^(.*?)[,;\t]\s*([+(\d][\d\s().+-]*)$/);
+    S.people.push(m ? {name: m[1].trim(), phone: m[2].trim()} : {name: l.replace(/[,;]\s*$/, ''), phone: ''});
+  }
+  $('bulk').value = ''; save(); renderSetup(); toast(lines.length + ' pessoa(s) adicionada(s)');
+};
+$('tpl').addEventListener('input', e => { S.tpl = e.target.value; save(); });
+$('tplReset').onclick = () => { S.tpl = DEFAULT_TPL; save(); $('tpl').value = S.tpl; };
+
+$('doDraw').onclick = () => {
+  const list = S.people.map(p => ({name: p.name.trim().replace(/\s+/g, ' '), phone: p.phone.trim()})).filter(p => p.name);
+  const err = $('setupErr');
+  if (list.length < 3) { err.textContent = 'Coloque pelo menos 3 pessoas para o sorteio ficar secreto.'; return; }
+  const seen = new Set(), dup = list.find(p => { const k = p.name.toLowerCase(); if (seen.has(k)) return true; seen.add(k); });
+  if (dup) { err.textContent = `O nome "${dup.name}" aparece duas vezes. Use sobrenome ou apelido para diferenciar.`; return; }
+  const badPhone = list.find(p => p.phone && normPhone(p.phone).length < 12);
+  if (badPhone) { err.textContent = `O WhatsApp de ${badPhone.name} parece incompleto. Use DDD + número, ou deixe em branco.`; return; }
+  // ordem de revelação embaralhada para não seguir a ordem digitada
+  const order = [...Array(list.length).keys()];
+  for (let i = order.length - 1; i > 0; i--) { const j = rnd(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+  const ppl = order.map(i => list[i]);
+  S.draw = {
+    names: ppl.map(p => p.name),
+    phones: ppl.map(p => normPhone(p.phone)),
+    to: derangement(ppl.length),
+    at: new Date().toISOString(),
+    id: Array.from(crypto.getRandomValues(new Uint8Array(3)), b => b.toString(16).padStart(2, '0')).join('').toUpperCase()
+  };
+  S.cur = 0; S.shown = false; S.seen = [];
+  go('reveal');
+};
+
+/* ---------- 2. revelação ---------- */
+function renderReveal() {
+  const d = S.draw, i = S.cur, n = d.names.length;
+  const stage = $('stage');
+  if (!S.shown) {
+    stage.innerHTML = `
+      <div class="turn">
+        <svg aria-hidden="true" id="snowT"></svg>
+        <div class="k">Vez de</div>
+        <div class="who serif">${esc(d.names[i])}</div>
+        <button class="red" id="revealBtn" type="button">Revelar meu amigo secreto</button>
+        <p class="k" style="margin:14px 0 0">Só ${esc(d.names[i])} deve olhar a tela agora.</p>
+      </div>`;
+    snow($('snowT'), 30, i + 3);
+    $('revealBtn').onclick = () => { S.shown = true; if (!S.seen.includes(i)) S.seen.push(i); save(); renderReveal(); };
+  } else {
+    const ph = d.phones[i];
+    stage.innerHTML = `
+      <div class="reveal" id="revealCard">
+        <svg aria-hidden="true" id="snowR"></svg>
+        <div class="from">${esc(d.names[i])}, seu amigo secreto é</div>
+        <div class="name serif">${esc(d.names[d.to[i]])}</div>
+        <div class="tag">Amigo secreto da família Nogue</div>
+        <div class="foot">A entrega dos presentes será na ceia de Natal, no dia 24!</div>
+      </div>
+      <div class="actions">
+        ${ph ? `<a class="btn wa" href="${esc(waLink(i))}" target="_blank" rel="noopener">Enviar pelo WhatsApp para ${esc(fmtPhone(ph))}</a>
+               <button class="ghost" id="copyMsg" type="button">Copiar mensagem</button>`
+             : `<p class="hint" style="margin:0">Sem WhatsApp cadastrado. Tire um print deste cartão e mande para ${esc(d.names[i])}.</p>`}
+      </div>
+      <div class="actions">
+        <button id="nextBtn" type="button">${S.seen.length >= n ? 'Ver resultado completo' : 'Esconder e chamar o próximo'}</button>
+        <button class="ghost" id="hideBtn" type="button">Esconder</button>
+      </div>`;
+    snow($('snowR'), 30, i + 11);
+    if (ph) $('copyMsg').onclick = () => copy(msgFor(i));
+    $('hideBtn').onclick = () => { S.shown = false; save(); renderReveal(); };
+    $('nextBtn').onclick = () => {
+      S.shown = false;
+      if (S.seen.length >= n) { go('audit'); return; }
+      // próximo que ainda não viu, a partir do atual
+      for (let k = 1; k <= n; k++) { const j = (i + k) % n; if (!S.seen.includes(j)) { S.cur = j; break; } }
+      save(); renderReveal(); window.scrollTo(0, 0);
+    };
+  }
+  $('progTxt').textContent = `${S.seen.length} de ${n} já viram`;
+  $('progBar').style.width = (100 * S.seen.length / n) + '%';
+  $('chips').innerHTML = d.names.map((nm, k) =>
+    `<button type="button" data-k="${k}" class="${S.seen.includes(k) ? 'done' : ''} ${k === i ? 'cur' : ''}">${esc(nm)}</button>`).join('');
+}
+$('chips').addEventListener('click', e => {
+  const k = e.target.dataset.k; if (k === undefined) return;
+  S.cur = +k; S.shown = false; save(); renderReveal(); window.scrollTo(0, 0);
+});
+$('toAudit').onclick = () => go('audit');
+
+/* ---------- 3. auditoria ---------- */
+function auditText() {
+  const d = S.draw, dt = new Date(d.at);
+  const lines = d.names.map((nm, i) => `${nm} -> ${d.names[d.to[i]]}${d.phones[i] ? '  (WhatsApp +' + d.phones[i] + ')' : ''}`);
+  return `Amigo secreto da família Nogue\nSorteio ${d.id} feito em ${dt.toLocaleString('pt-BR')}\n${d.names.length} participantes\n\nQuem -> Tirou\n` + lines.join('\n');
+}
+function auditCsv() {
+  const d = S.draw, q = s => '"' + String(s).replace(/"/g, '""') + '"';
+  return 'Quem;Tirou;WhatsApp de quem tirou\n' + d.names.map((nm, i) => [nm, d.names[d.to[i]], d.phones[i] ? '+' + d.phones[i] : ''].map(q).join(';')).join('\n');
+}
+function renderAudit() {
+  const d = S.draw;
+  $('auditMeta').textContent = `Sorteio ${d.id} · ${new Date(d.at).toLocaleString('pt-BR')} · ${d.names.length} participantes · ${S.seen.length} já viram`;
+  $('auditBody').innerHTML = d.names.map((nm, i) => `<tr><td>${esc(nm)}</td><td class="arrow">→</td><td>${esc(d.names[d.to[i]])}</td></tr>`).join('');
+  $('auditTxt').textContent = auditText();
+  $('confirmBox').classList.remove('on');
+  drawDiagram();
+}
+function drawDiagram() {
+  const svg = $('diagram'), d = S.draw, n = d.names.length;
+  if (!svg.clientWidth) return;
+  // ordena os nós seguindo os ciclos, para as setas ficarem entre vizinhos
+  const order = [], used = new Set();
+  for (let s = 0; s < n; s++) { let c = s; while (!used.has(c)) { used.add(c); order.push(c); c = d.to[c]; } }
+  const pos = []; order.forEach((v, k) => pos[v] = k);
+  const W = svg.clientWidth, H = Math.min(Math.max(W, 320), 560);
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 62, nr = 7;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+  const pt = v => { const a = -Math.PI / 2 + 2 * Math.PI * pos[v] / n; return [cx + R * Math.cos(a), cy + R * Math.sin(a), a]; };
+  let edges = '', nodes = '';
+  for (let i = 0; i < n; i++) {
+    const [x1, y1] = pt(i), [x2, y2] = pt(d.to[i]);
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
+    const sx = x1 + dx / L * (nr + 2), sy = y1 + dy / L * (nr + 2), ex = x2 - dx / L * (nr + 4), ey = y2 - dy / L * (nr + 4);
+    // curva leve para pares que se tiram mutuamente não se sobreporem
+    const mx = (sx + ex) / 2 - dy / L * 14, my = (sy + ey) / 2 + dx / L * 14;
+    edges += `<path d="M${sx.toFixed(1)},${sy.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}" fill="none" stroke="var(--red)" stroke-width="2" marker-end="url(#ah)"/>`;
+  }
+  for (let i = 0; i < n; i++) {
+    const [x, y, a] = pt(i), c = Math.cos(a), s = Math.sin(a);
+    const lx = x + c * 14, ly = y + s * 14 + (s > 0.3 ? 10 : s < -0.3 ? -4 : 4);
+    const anchor = c > 0.25 ? 'start' : c < -0.25 ? 'end' : 'middle';
+    nodes += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${nr}" fill="var(--pine2)" stroke="var(--gold)" stroke-width="2"/>
+      <text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" font-size="13" font-weight="600" fill="var(--ink)">${esc(d.names[i])}</text>`;
+  }
+  svg.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--red)"/></marker></defs>${edges}${nodes}`;
+}
+const ro = new ResizeObserver(() => { if (S.view === 'audit') drawDiagram(); }); ro.observe($('diagram'));
+$('copyTxt').onclick = () => copy(auditText());
+$('copyCsv').onclick = () => copy(auditCsv());
+$('dlTxt').onclick = async () => {
+  const filename = `amigo-secreto-nogue-${S.draw.id}.txt`;
+  if (window.claude && window.claude.use) { // dentro do Claude: usa o download do visualizador
+    try {
+      const dl = await window.claude.use('downloads');
+      if (dl) { await dl.save({filename, data: auditText()}); return; }
+    } catch (e) { toast('Não deu para baixar. Use "Copiar lista".'); return; }
+  }
+  const blob = new Blob(['﻿' + auditText()], {type: 'text/plain;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  toast('Se o download não começar, use "Copiar lista".');
+};
+$('backReveal').onclick = () => go('reveal');
+$('newDraw').onclick = () => $('confirmBox').classList.add('on');
+$('confirmNo').onclick = () => $('confirmBox').classList.remove('on');
+$('confirmYes').onclick = () => { S.draw = null; S.seen = []; S.cur = 0; S.shown = false; go('setup'); };
+
+render();
+}
+</script>
+</body>
+</html>
