@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Amigo secreto da família Nogue</title>
-<meta name="claude:search" content="Sorteio de amigo secreto de Natal no celular. O organizador cadastra nomes e WhatsApp, faz o sorteio, e cada participante revela quem tirou, um de cada vez, com botão para enviar a mensagem pelo WhatsApp. No final há uma lista e um diagrama de quem tirou quem para auditoria.">
+<meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -92,6 +92,15 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
 .gap{height:16px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:480px){.row,.heads{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}}
+.status{list-style:none;margin:8px 0 0;padding:0}
+.status li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:8px;min-height:44px}
+.status li.cur{background:light-dark(#fff6dc,#24412f)}
+.status .st{font-size:13px;color:var(--mute);text-align:right;flex:none}
+.status .st b{color:var(--pine2)}
+:root[data-theme=dark] .status .st b{color:var(--gold)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:var(--line);vertical-align:middle}
+.dot.sent{background:var(--gold)}.dot.opened{background:#e58e26}.dot.revealed{background:var(--wa)}
+.center{text-align:center}
 </style>
 </head>
 <body>
@@ -105,11 +114,25 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
 </header>
 
 <main>
+  <!-- 0. Entrada do juiz -->
+  <section id="v-login">
+    <div class="card">
+      <h2>Área do juiz</h2>
+      <p class="lead">Digite a senha do juiz para organizar o sorteio. Quem recebeu um link não precisa disso.</p>
+      <form id="loginForm">
+        <label for="pw">Senha</label>
+        <input id="pw" type="password" autocomplete="current-password">
+        <p class="err" id="loginErr" role="alert"></p>
+        <div class="actions end"><button class="red" type="submit">Entrar</button></div>
+      </form>
+    </div>
+  </section>
+
   <!-- 1. Cadastro -->
   <section id="v-setup">
     <div class="card">
       <h2>Quem participa?</h2>
-      <p class="lead">Coloque o nome de cada pessoa. O WhatsApp é opcional: com ele, aparece um botão para mandar o resultado direto.</p>
+      <p class="lead">Coloque o nome de cada pessoa. O WhatsApp é opcional: com ele, aparece um botão para mandar o resultado ou o link direto.</p>
       <div class="heads"><span>Nome</span><span>WhatsApp (opcional)</span><span></span></div>
       <div id="rows"></div>
       <div class="actions">
@@ -122,22 +145,20 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
         <div class="actions"><button class="ghost small" id="bulkAdd" type="button">Adicionar à lista</button></div>
       </details>
       <details>
-        <summary>Mensagem do WhatsApp</summary>
+        <summary>Mensagem do WhatsApp (revelando aqui)</summary>
         <p class="hint">Use <b>{nome}</b> para quem recebe a mensagem e <b>{amigo}</b> para quem ela tirou. Texto entre *asteriscos* fica em negrito no WhatsApp.</p>
         <textarea id="tpl"></textarea>
         <div class="actions"><button class="ghost small" id="tplReset" type="button">Voltar ao texto padrão</button></div>
       </details>
       <details>
         <summary>Mensagem com link (a pessoa descobre sozinha)</summary>
-        <p class="hint">Usada no botão "Enviar link". Use <b>{nome}</b> e <b>{link}</b>. O link abre uma página que mostra só o amigo secreto daquela pessoa.</p>
+        <p class="hint">Usada no botão "Enviar link". Use <b>{nome}</b> e <b>{link}</b>. O link tem só um código: o resultado fica guardado no servidor.</p>
         <textarea id="tplLink"></textarea>
-        <label for="baseUrl" style="margin-top:12px">Endereço do app (início dos links)</label>
-        <input id="baseUrl" inputmode="url" autocomplete="off">
-        <p class="hint">Quem recebe o link precisa conseguir abrir este endereço. Se o app estiver no Claude, compartilhe a página com "qualquer pessoa com o link".</p>
-        <div class="actions"><button class="ghost small" id="tplLinkReset" type="button">Voltar ao padrão</button></div>
+        <div class="actions"><button class="ghost small" id="tplLinkReset" type="button">Voltar ao texto padrão</button></div>
       </details>
       <p class="err" id="setupErr" role="alert"></p>
       <div class="actions end">
+        <button class="ghost" id="backToDraw" type="button" hidden>Voltar ao sorteio atual</button>
         <button class="red" id="doDraw" type="button">Fazer o sorteio</button>
       </div>
     </div>
@@ -152,7 +173,20 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
           <b id="progTxt"></b><span class="hint" style="margin:0">Toque num nome para ir direto para a vez dele</span>
         </div>
         <div class="prog"><i id="progBar"></i></div>
-        <div class="chips" id="chips"></div>
+        <ul class="status" id="statusList"></ul>
+        <div class="actions">
+          <button class="ghost small" id="editPeople" type="button">Editar participantes</button>
+          <button class="ghost small" id="redraw" type="button">Refazer o sorteio</button>
+        </div>
+        <div class="confirm" id="redrawBox">
+          <b>Sortear de novo com as mesmas pessoas?</b>
+          <p class="hint">Todo mundo tira outra pessoa. Os links enviados antes param de funcionar e vai ser preciso mandar de novo.</p>
+          <div class="actions">
+            <button class="red small" id="redrawYes" type="button">Sim, sortear de novo</button>
+            <button class="ghost small" id="redrawNo" type="button">Cancelar</button>
+          </div>
+        </div>
+        <p class="hint"><span class="dot sent"></span>link enviado <span class="dot opened" style="margin-left:10px"></span>abriu o link <span class="dot revealed" style="margin-left:10px"></span>já sabe quem tirou</p>
       </div>
     </div>
   </section>
@@ -166,7 +200,7 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
   <section id="v-audit">
     <div class="card">
       <h2>Quem tirou quem</h2>
-      <p class="lead">Registro completo do sorteio para auditoria. Guarde uma cópia.</p>
+      <p class="lead">Registro completo do sorteio para auditoria. Ele fica guardado no servidor, mas vale copiar uma cópia.</p>
       <p class="meta" id="auditMeta"></p>
       <div class="gap"></div>
       <table><thead><tr><th>Quem</th><th></th><th>Tirou</th></tr></thead><tbody id="auditBody"></tbody></table>
@@ -183,12 +217,13 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
       <div class="actions">
         <button class="ghost small" id="backReveal" type="button">Voltar para a revelação</button>
         <button class="ghost small" id="newDraw" type="button">Novo sorteio</button>
+        <button class="ghost small" id="logout" type="button">Sair deste aparelho</button>
       </div>
       <div class="confirm" id="confirmBox">
-        <b>Apagar este sorteio e começar de novo?</b>
-        <p class="hint">A lista de participantes continua, mas o resultado atual some. Se alguém já viu quem tirou, vai precisar ver de novo.</p>
+        <b>Encerrar este sorteio e começar outro?</b>
+        <p class="hint">Os links já enviados param de valer para o sorteio novo. O sorteio atual continua guardado no banco para auditoria.</p>
         <div class="actions">
-          <button class="red small" id="confirmYes" type="button">Sim, apagar e voltar</button>
+          <button class="red small" id="confirmYes" type="button">Sim, começar outro</button>
           <button class="ghost small" id="confirmNo" type="button">Cancelar</button>
         </div>
       </div>
@@ -199,31 +234,29 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding
 
 <script>
 {
-const KEY = 'amigo-secreto-nogue-v1';
+const KEY = 'amigo-secreto-nogue-v2';
 const DEFAULT_TPL = 'Olá {nome}!\n\nSeu amigo secreto da família Nogue é: *{amigo}*\n\nA entrega dos presentes será na ceia de Natal no dia 24!';
 const DEFAULT_TPL_LINK = 'Olá {nome}!\n\nChegou a hora do amigo secreto da família Nogue! Abra o link abaixo para descobrir quem você tirou (não mostre para ninguém):\n\n{link}\n\nA entrega dos presentes será na ceia de Natal no dia 24!';
-const ARTIFACT_URL = 'https://claude.ai/artifact/7BEpAqkKC9scpiQTw92P8F';
-const TOKEN_KEY = 'familia-nogue-natal';
 const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-let S = { view: 'setup', people: [{name:'',phone:''},{name:'',phone:''},{name:'',phone:''}], tpl: DEFAULT_TPL, tplLink: DEFAULT_TPL_LINK, baseUrl: '', draw: null, cur: 0, shown: false, seen: [] };
+// preferências deste aparelho (rascunho da lista, mensagens, senha do juiz)
+let S = { people: [{name:'',phone:''},{name:'',phone:''},{name:'',phone:''}], tpl: DEFAULT_TPL, tplLink: DEFAULT_TPL_LINK, key: '', cur: 0 };
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
+let VIEW = 'login', D = null, SHOWN = null, AUDIT = null;
+
+/* ---------- servidor ---------- */
+async function api(path, opts = {}) {
+  const res = await fetch(path, { method: opts.method || 'GET', headers: { 'content-type': 'application/json', 'x-judge-key': S.key }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  let data = {}; try { data = await res.json(); } catch (e) {}
+  if (res.status === 401 && path.startsWith('/api/judge/')) { S.key = ''; save(); go('login'); }
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Erro de conexão'), { status: res.status });
+  return data;
+}
+
 /* ---------- utilidades ---------- */
-function rnd(n) { // inteiro aleatório em [0, n) com crypto
-  const a = new Uint32Array(1), lim = Math.floor(0x100000000 / n) * n;
-  do crypto.getRandomValues(a); while (a[0] >= lim);
-  return a[0] % n;
-}
-function derangement(n) { // permutação sem pontos fixos, uniforme (rejeição)
-  for (;;) {
-    const p = [...Array(n).keys()];
-    for (let i = n - 1; i > 0; i--) { const j = rnd(i + 1); [p[i], p[j]] = [p[j], p[i]]; }
-    if (p.every((v, i) => v !== i)) return p;
-  }
-}
 function normPhone(s) {
   let d = String(s || '').replace(/\D/g, '');
   if (!d) return '';
@@ -235,35 +268,36 @@ function fmtPhone(d) {
   const m = d.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
   return m ? `(${m[1]}) ${m[2]}-${m[3]}` : '+' + d;
 }
-function msgFor(i) {
-  const d = S.draw;
-  return (S.tpl || DEFAULT_TPL).replaceAll('{nome}', d.names[i]).replaceAll('{amigo}', d.names[d.to[i]]);
-}
-function waLink(i) {
-  return `https://wa.me/${S.draw.phones[i]}?text=${encodeURIComponent(msgFor(i))}`;
-}
-/* link individual: [quem, amigo] em UTF-8, embaralhado com XOR e escrito em hexadecimal */
-function makeToken(i) {
-  const d = S.draw, b = new TextEncoder().encode(JSON.stringify([d.names[i], d.names[d.to[i]]])), k = new TextEncoder().encode(TOKEN_KEY);
-  return 'r-' + Array.from(b, (x, j) => (x ^ k[j % k.length] ^ (j * 7 & 255)).toString(16).padStart(2, '0')).join('');
-}
-function readToken(h) {
-  const m = /^#?r-([0-9a-f]+)$/i.exec(h || ''); if (!m || m[1].length % 2) return null;
-  try {
-    const k = new TextEncoder().encode(TOKEN_KEY), hex = m[1];
-    const b = new Uint8Array(hex.length / 2).map((_, j) => parseInt(hex.substr(j * 2, 2), 16) ^ k[j % k.length] ^ (j * 7 & 255));
-    const v = JSON.parse(new TextDecoder().decode(b));
-    return Array.isArray(v) && v.length === 2 && v.every(x => typeof x === 'string') ? {name: v[0], friend: v[1]} : null;
-  } catch (e) { return null; }
-}
-function defaultBase() {
-  if (window.claude || location.protocol === 'file:' || /claudeusercontent|claude\.ai/.test(location.hostname)) return ARTIFACT_URL;
-  return location.origin + location.pathname;
-}
-function personLink(i) { return (S.baseUrl.trim() || defaultBase()).replace(/#.*$/, '') + '#' + makeToken(i); }
-function linkMsg(i) { return (S.tplLink || DEFAULT_TPL_LINK).replaceAll('{nome}', S.draw.names[i]).replaceAll('{link}', personLink(i)); }
+const personLink = p => location.origin + '/r/' + p.code;
+const msgFor = (p, friend) => (S.tpl || DEFAULT_TPL).replaceAll('{nome}', p.name).replaceAll('{amigo}', friend);
+const linkMsg = p => (S.tplLink || DEFAULT_TPL_LINK).replaceAll('{nome}', p.name).replaceAll('{link}', personLink(p));
+const wa = (phone, text) => `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+const hhmm = t => t ? new Date(t).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) : '';
+const dayTime = t => new Date(t).toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
 
-/* imagem do cartão, pronta para mandar no WhatsApp */
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2400); }
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast('Copiado!'); }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove(); toast(ok ? 'Copiado!' : 'Não deu para copiar.');
+  }
+}
+function snow(svg, n, seed) { // flocos decorativos
+  let s = seed;
+  const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none');
+  svg.innerHTML = Array.from({length: n}, () => `<circle cx="${(r()*100).toFixed(1)}" cy="${(r()*100).toFixed(1)}" r="${(0.3 + r()*0.9).toFixed(2)}" fill="#fff"/>`).join('');
+}
+snow($('snowHead'), 40, 7);
+function downloadBlob(filename, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* ---------- imagem do cartão ---------- */
 function wrapText(ctx, text, maxW) {
   const words = text.split(' '), lines = []; let line = '';
   for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
@@ -283,8 +317,7 @@ async function cardBlob(giver, friend) {
   x.font = '600 44px Inter, sans-serif';
   x.fillText('Amigo secreto da família Nogue', W / 2, 110);
   x.font = '500 46px Inter, sans-serif';
-  const top = wrapText(x, giver + ', seu amigo secreto é', cw - 100);
-  top.forEach((l, k) => x.fillText(l, W / 2, cy + 150 + k * 60));
+  wrapText(x, giver + ', seu amigo secreto é', cw - 100).forEach((l, k) => x.fillText(l, W / 2, cy + 150 + k * 60));
   let size = 150; x.font = `${size}px "DM Serif Display", Georgia, serif`;
   while (x.measureText(friend).width > cw - 100 && size > 70) { size -= 6; x.font = `${size}px "DM Serif Display", Georgia, serif`; }
   const fl = wrapText(x, friend, cw - 100), mid = cy + ch / 2 + 40 - (fl.length - 1) * size * 0.5;
@@ -296,66 +329,45 @@ async function cardBlob(giver, friend) {
   x.fillStyle = '#f2c14e'; x.font = '600 36px Inter, sans-serif'; x.fillText('Feliz Natal!', W / 2, H - 70);
   return new Promise(res => c.toBlob(res, 'image/png'));
 }
-let dlNS; // namespace de downloads do Claude (ou null)
-async function getDl() { if (dlNS === undefined) dlNS = (window.claude && window.claude.use) ? await window.claude.use('downloads').catch(() => null) : null; return dlNS; }
-async function saveFile(filename, data) {
-  if (window.claude && window.claude.use) {
-    const dl = await getDl();
-    if (!dl) { toast('Download indisponível aqui. Tire um print do cartão.'); return; }
-    try { await dl.save({filename, data}); } catch (e) { if (e && e.code !== 'declined') toast('Não deu para baixar.'); }
-    return;
-  }
-  const blob = data instanceof Blob ? data : new Blob(['\ufeff' + data], {type: 'text/plain;charset=utf-8'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = filename; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-}
-async function saveCard(giver, friend) {
+// no celular abre a tela de compartilhar (dá para mandar direto no WhatsApp); no computador, baixa
+async function shareCard(giver, friend) {
   const blob = await cardBlob(giver, friend);
-  const slug = giver.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'cartao';
-  await saveFile(`amigo-secreto-${slug}.png`, blob);
-}
-// esconde o botão de imagem em quem não pode baixar (ex.: link aberto por um convidado no Claude)
-async function checkDlButtons() {
-  if (!(window.claude && window.claude.use)) return;
-  const ok = !!(await getDl());
-  for (const b of document.querySelectorAll('[data-img]')) b.hidden = !ok;
-}
-
-function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); }
-async function copy(text) {
-  try { await navigator.clipboard.writeText(text); toast('Copiado!'); }
-  catch (e) {
-    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
-    let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
-    ta.remove(); toast(ok ? 'Copiado!' : 'Não deu para copiar. Selecione o texto abaixo.');
+  const slug = giver.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'cartao';
+  const file = new File([blob], `amigo-secreto-${slug}.png`, {type: 'image/png'});
+  if (navigator.canShare && navigator.canShare({files: [file]})) {
+    try { await navigator.share({files: [file]}); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
+  downloadBlob(file.name, blob);
 }
-function snow(svg, n, seed) { // flocos decorativos
-  let s = seed;
-  const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
-  svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none');
-  svg.innerHTML = Array.from({length: n}, () => `<circle cx="${(r()*100).toFixed(1)}" cy="${(r()*100).toFixed(1)}" r="${(0.3 + r()*0.9).toFixed(2)}" fill="#fff"/>`).join('');
-}
-snow($('snowHead'), 40, 7);
+const imgLabel = () => (navigator.canShare && /Android|iPhone|iPad/i.test(navigator.userAgent)) ? 'Compartilhar imagem do cartão' : 'Baixar imagem do cartão';
 
 /* ---------- navegação ---------- */
-function go(v) { S.view = v; save(); render(); window.scrollTo(0, 0); }
-let LINK = readToken(location.hash);
+function go(v) { VIEW = v; SHOWN = null; render(); window.scrollTo(0, 0); }
 function render() {
-  const linkMode = !!LINK;
-  $('steps').hidden = linkMode;
-  $('v-link').classList.toggle('on', linkMode);
-  if (linkMode) { for (const v of ['setup', 'reveal', 'audit']) $('v-' + v).classList.remove('on'); renderLink(); return; }
-  if (S.view !== 'setup' && !S.draw) S.view = 'setup';
-  for (const v of ['setup', 'reveal', 'audit']) $('v-' + v).classList.toggle('on', S.view === v);
-  for (const sp of document.querySelectorAll('#steps span')) sp.classList.toggle('on', sp.dataset.s === S.view);
-  if (S.view === 'setup') renderSetup();
-  if (S.view === 'reveal') renderReveal();
-  if (S.view === 'audit') renderAudit();
+  const linkMode = !!LINKCODE;
+  $('steps').hidden = linkMode || VIEW === 'login';
+  for (const v of ['login', 'setup', 'reveal', 'link', 'audit']) $('v-' + v).classList.toggle('on', linkMode ? v === 'link' : VIEW === v);
+  if (linkMode) return renderLink();
+  for (const sp of document.querySelectorAll('#steps span')) sp.classList.toggle('on', sp.dataset.s === VIEW);
+  if (VIEW === 'setup') renderSetup();
+  if (VIEW === 'reveal') renderReveal();
+  if (VIEW === 'audit') renderAudit();
 }
+async function loadDraw() { D = (await api('/api/judge/draw')).draw; return D; }
+
+/* ---------- 0. login ---------- */
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  S.key = $('pw').value; $('loginErr').textContent = '';
+  try {
+    await api('/api/judge/login', {method: 'POST'});
+    save(); $('pw').value = '';
+    await loadDraw(); go(D ? 'reveal' : 'setup');
+  } catch (err) { S.key = ''; save(); $('loginErr').textContent = err.message; VIEW = 'login'; render(); }
+});
 
 /* ---------- 1. cadastro ---------- */
+let drawArmed = false;
 function renderSetup() {
   $('rows').innerHTML = S.people.map((p, i) => `
     <div class="row">
@@ -365,12 +377,23 @@ function renderSetup() {
     </div>`).join('');
   $('tpl').value = S.tpl;
   $('tplLink').value = S.tplLink;
-  $('baseUrl').value = S.baseUrl || defaultBase();
   $('setupErr').textContent = '';
+  $('backToDraw').hidden = !D;
+  drawArmed = false; updateDrawBtn();
+}
+// mesmas pessoas do sorteio atual (só mudou nome ou telefone)? então salva sem sortear de novo
+function onlyEdits() {
+  if (!D) return false;
+  const rows = S.people.filter(p => p.name.trim());
+  const ids = new Set(rows.map(p => p.id));
+  return rows.length === D.people.length && rows.every(p => p.id) && ids.size === rows.length && D.people.every(p => ids.has(p.id));
+}
+function updateDrawBtn() {
+  $('doDraw').textContent = !D ? 'Fazer o sorteio' : onlyEdits() ? 'Salvar alterações' : 'Sortear de novo com esta lista';
 }
 $('rows').addEventListener('input', e => {
   const t = e.target; if (!t.dataset.f) return;
-  S.people[+t.dataset.i][t.dataset.f] = t.value; save();
+  S.people[+t.dataset.i][t.dataset.f] = t.value; save(); updateDrawBtn();
 });
 $('rows').addEventListener('click', e => {
   const i = e.target.dataset.del; if (i === undefined) return;
@@ -393,11 +416,11 @@ $('bulkAdd').onclick = () => {
 };
 $('tpl').addEventListener('input', e => { S.tpl = e.target.value; save(); });
 $('tplLink').addEventListener('input', e => { S.tplLink = e.target.value; save(); });
-$('baseUrl').addEventListener('input', e => { S.baseUrl = e.target.value.trim() === defaultBase() ? '' : e.target.value; save(); });
-$('tplLinkReset').onclick = () => { S.tplLink = DEFAULT_TPL_LINK; S.baseUrl = ''; save(); renderSetup(); };
 $('tplReset').onclick = () => { S.tpl = DEFAULT_TPL; save(); $('tpl').value = S.tpl; };
+$('tplLinkReset').onclick = () => { S.tplLink = DEFAULT_TPL_LINK; save(); $('tplLink').value = S.tplLink; };
+$('backToDraw').onclick = () => go('reveal');
 
-$('doDraw').onclick = () => {
+$('doDraw').onclick = async () => {
   const list = S.people.map(p => ({name: p.name.trim().replace(/\s+/g, ' '), phone: p.phone.trim()})).filter(p => p.name);
   const err = $('setupErr');
   if (list.length < 3) { err.textContent = 'Coloque pelo menos 3 pessoas para o sorteio ficar secreto.'; return; }
@@ -405,115 +428,155 @@ $('doDraw').onclick = () => {
   if (dup) { err.textContent = `O nome "${dup.name}" aparece duas vezes. Use sobrenome ou apelido para diferenciar.`; return; }
   const badPhone = list.find(p => p.phone && normPhone(p.phone).length < 12);
   if (badPhone) { err.textContent = `O WhatsApp de ${badPhone.name} parece incompleto. Use DDD + número, ou deixe em branco.`; return; }
-  // ordem de revelação embaralhada para não seguir a ordem digitada
-  const order = [...Array(list.length).keys()];
-  for (let i = order.length - 1; i > 0; i--) { const j = rnd(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
-  const ppl = order.map(i => list[i]);
-  S.draw = {
-    names: ppl.map(p => p.name),
-    phones: ppl.map(p => normPhone(p.phone)),
-    to: derangement(ppl.length),
-    at: new Date().toISOString(),
-    id: Array.from(crypto.getRandomValues(new Uint8Array(3)), b => b.toString(16).padStart(2, '0')).join('').toUpperCase()
-  };
-  S.cur = 0; S.shown = false; S.seen = [];
-  go('reveal');
+  $('doDraw').disabled = true;
+  try {
+    if (onlyEdits()) { // corrige nomes/telefones sem mexer no sorteio
+      for (const r of S.people.filter(p => p.name.trim())) {
+        const cur = D.people.find(p => p.id === r.id), name = r.name.trim().replace(/\s+/g, ' '), phone = normPhone(r.phone);
+        if (cur.name !== name || cur.phone !== phone) await api(`/api/judge/people/${r.id}`, {method: 'PATCH', body: {name, phone}});
+      }
+      await loadDraw(); toast('Alterações salvas'); go('reveal'); return;
+    }
+    if (D && !drawArmed) { drawArmed = true; err.textContent = 'A lista mudou, então é preciso sortear de novo. Os links antigos param de funcionar. Toque de novo para confirmar.'; return; }
+    drawArmed = false;
+    D = (await api('/api/judge/draw', {method: 'POST', body: {people: list.map(p => ({name: p.name, phone: normPhone(p.phone)}))}})).draw;
+    S.people = S.people.map(({name, phone}) => ({name, phone})); // ids antigos não valem mais
+    S.cur = 0; save(); go('reveal');
+  } catch (e) { err.textContent = e.message; }
+  finally { $('doDraw').disabled = false; }
 };
 
 /* ---------- 2. revelação ---------- */
+const stateOf = p => p.revealedAt ? 'revealed' : p.openedAt ? 'opened' : p.sentAt ? 'sent' : '';
+const stateTxt = p => p.revealedAt ? `<b>já sabe</b> · ${hhmm(p.revealedAt)}` : p.openedAt ? `abriu o link · ${hhmm(p.openedAt)}` : p.sentAt ? `link enviado · ${hhmm(p.sentAt)}` : 'ainda não';
+function renderStatus() {
+  const ppl = D.people, n = ppl.length, done = ppl.filter(p => p.revealedAt).length;
+  $('progTxt').textContent = `${done} de ${n} já sabem quem tiraram`;
+  $('progBar').style.width = (100 * done / n) + '%';
+  $('statusList').innerHTML = ppl.map((p, k) =>
+    `<li data-k="${k}" class="${k === S.cur ? 'cur' : ''}"><span><span class="dot ${stateOf(p)}"></span>${esc(p.name)}</span><span class="st">${stateTxt(p)}</span></li>`).join('');
+}
 function renderReveal() {
-  const d = S.draw, i = S.cur, n = d.names.length;
-  const stage = $('stage');
-  if (!S.shown) {
+  if (!D) return go('setup');
+  if (S.cur >= D.people.length) S.cur = 0;
+  const p = D.people[S.cur], stage = $('stage');
+  if (!SHOWN) {
     stage.innerHTML = `
       <div class="turn">
         <svg aria-hidden="true" id="snowT"></svg>
         <div class="k">Vez de</div>
-        <div class="who serif">${esc(d.names[i])}</div>
+        <div class="who serif">${esc(p.name)}</div>
         <button class="red" id="revealBtn" type="button">Revelar meu amigo secreto</button>
-        <p class="k" style="margin:14px 0 0">Só ${esc(d.names[i])} deve olhar a tela agora.</p>
+        <p class="k" style="margin:14px 0 0">Só ${esc(p.name)} deve olhar a tela agora.</p>
         <div class="send">
-          <div class="k">Ou mande um link para ${esc(d.names[i])} descobrir sozinho(a):</div>
+          <div class="k">Ou mande um link para ${esc(p.name)} descobrir sozinho(a):</div>
           <div class="actions">
-            ${d.phones[i] ? `<a class="btn wa" id="waLinkBtn" href="${esc('https://wa.me/' + d.phones[i] + '?text=' + encodeURIComponent(linkMsg(i)))}" target="_blank" rel="noopener">Enviar link pelo WhatsApp</a>` : ''}
-            <button class="ghost" id="copyLink" type="button">Copiar ${d.phones[i] ? 'mensagem com link' : 'link'}</button>
+            ${p.phone ? `<a class="btn wa" id="waLinkBtn" href="${esc(wa(p.phone, linkMsg(p)))}" target="_blank" rel="noopener">Enviar link pelo WhatsApp</a>` : ''}
+            <button class="ghost" id="copyLink" type="button">Copiar ${p.phone ? 'mensagem com link' : 'link'}</button>
           </div>
         </div>
       </div>
-      ${S.seen.length >= n ? '<div class="all">Todo mundo já viu ou recebeu o link. Bom Natal!</div>' : ''}`;
-    const markSent = () => { if (!S.seen.includes(i)) { S.seen.push(i); save(); } setTimeout(renderReveal, 400); };
+      ${D.people.every(x => x.revealedAt) ? '<div class="all">Todo mundo já sabe quem tirou. Bom Natal!</div>' : ''}`;
+    snow($('snowT'), 30, S.cur + 3);
+    const markSent = async () => {
+      if (p.sentAt) return;
+      p.sentAt = new Date().toISOString(); renderStatus();
+      try { await api(`/api/judge/people/${p.id}/sent`, {method: 'POST'}); } catch (e) {}
+    };
     if ($('waLinkBtn')) $('waLinkBtn').addEventListener('click', markSent);
-    $('copyLink').onclick = () => { copy(d.phones[i] ? linkMsg(i) : personLink(i)); markSent(); };
-    snow($('snowT'), 30, i + 3);
-    $('revealBtn').onclick = () => { S.shown = true; if (!S.seen.includes(i)) S.seen.push(i); save(); renderReveal(); };
+    $('copyLink').onclick = () => { copy(p.phone ? linkMsg(p) : personLink(p)); markSent(); };
+    $('revealBtn').onclick = async () => {
+      $('revealBtn').disabled = true;
+      try {
+        const r = await (await fetch(`/api/r/${p.code}/reveal`, {method: 'POST'})).json();
+        if (!r.friend) throw new Error(r.error || 'Erro');
+        SHOWN = r.friend; p.revealedAt = p.revealedAt || new Date().toISOString(); p.openedAt = p.openedAt || p.revealedAt;
+        renderReveal();
+      } catch (e) { toast('Não deu para revelar: ' + e.message); $('revealBtn').disabled = false; }
+    };
   } else {
-    const ph = d.phones[i];
     stage.innerHTML = `
-      <div class="reveal" id="revealCard">
+      <div class="reveal">
         <svg aria-hidden="true" id="snowR"></svg>
-        <div class="from">${esc(d.names[i])}, seu amigo secreto é</div>
-        <div class="name serif">${esc(d.names[d.to[i]])}</div>
+        <div class="from">${esc(p.name)}, seu amigo secreto é</div>
+        <div class="name serif">${esc(SHOWN)}</div>
         <div class="tag">Amigo secreto da família Nogue</div>
         <div class="foot">A entrega dos presentes será na ceia de Natal, no dia 24!</div>
       </div>
       <div class="actions">
-        ${ph ? `<a class="btn wa" href="${esc(waLink(i))}" target="_blank" rel="noopener">Enviar pelo WhatsApp para ${esc(fmtPhone(ph))}</a>
+        ${p.phone ? `<a class="btn wa" href="${esc(wa(p.phone, msgFor(p, SHOWN)))}" target="_blank" rel="noopener">Enviar pelo WhatsApp para ${esc(fmtPhone(p.phone))}</a>
                <button class="ghost" id="copyMsg" type="button">Copiar mensagem</button>`
-             : `<p class="hint" style="margin:0">Sem WhatsApp cadastrado. Tire um print deste cartão e mande para ${esc(d.names[i])}.</p>`}
+             : `<p class="hint" style="margin:0">Sem WhatsApp cadastrado. Tire um print deste cartão ou mande a imagem para ${esc(p.name)}.</p>`}
       </div>
       <div class="actions">
-        <button class="ghost" data-img id="imgBtn" type="button">Baixar imagem do cartão</button>
+        <button class="ghost" id="imgBtn" type="button">${imgLabel()}</button>
       </div>
       <div class="actions">
-        <button id="nextBtn" type="button">${S.seen.length >= n ? 'Esconder' : 'Esconder e chamar o próximo'}</button>
-        <button class="ghost" id="hideBtn" type="button">Esconder</button>
+        <button id="nextBtn" type="button">${D.people.every(x => x.revealedAt) ? 'Esconder' : 'Esconder e chamar o próximo'}</button>
       </div>`;
-    snow($('snowR'), 30, i + 11);
-    if (ph) $('copyMsg').onclick = () => copy(msgFor(i));
-    $('imgBtn').onclick = () => saveCard(d.names[i], d.names[d.to[i]]);
-    checkDlButtons();
-    $('hideBtn').onclick = () => { S.shown = false; save(); renderReveal(); };
+    snow($('snowR'), 30, S.cur + 11);
+    const friend = SHOWN;
+    if (p.phone) $('copyMsg').onclick = () => copy(msgFor(p, friend));
+    $('imgBtn').onclick = () => shareCard(p.name, friend);
     $('nextBtn').onclick = () => {
-      S.shown = false;
-      // próximo que ainda não viu, a partir do atual
-      for (let k = 1; k <= n; k++) { const j = (i + k) % n; if (!S.seen.includes(j)) { S.cur = j; break; } }
+      SHOWN = null;
+      const n = D.people.length;
+      for (let k = 1; k <= n; k++) { const j = (S.cur + k) % n; if (!D.people[j].revealedAt && !D.people[j].sentAt) { S.cur = j; break; } }
       save(); renderReveal(); window.scrollTo(0, 0);
     };
   }
-  $('progTxt').textContent = `${S.seen.length} de ${n} já viram ou receberam o link`;
-  $('progBar').style.width = (100 * S.seen.length / n) + '%';
-  $('chips').innerHTML = d.names.map((nm, k) =>
-    `<button type="button" data-k="${k}" class="${S.seen.includes(k) ? 'done' : ''} ${k === i ? 'cur' : ''}">${esc(nm)}</button>`).join('');
+  renderStatus();
 }
-$('chips').addEventListener('click', e => {
-  const k = e.target.dataset.k; if (k === undefined) return;
-  S.cur = +k; S.shown = false; save(); renderReveal(); window.scrollTo(0, 0);
+$('statusList').addEventListener('click', e => {
+  const li = e.target.closest('li'); if (!li) return;
+  S.cur = +li.dataset.k; SHOWN = null; save(); renderReveal(); window.scrollTo(0, 0);
 });
+$('editPeople').onclick = () => {
+  S.people = D.people.map(p => ({id: p.id, name: p.name, phone: p.phone ? (p.phone.startsWith('55') && p.phone.length >= 12 ? fmtPhone(p.phone) : '+' + p.phone) : ''}));
+  save(); go('setup');
+};
+$('redraw').onclick = () => $('redrawBox').classList.add('on');
+$('redrawNo').onclick = () => $('redrawBox').classList.remove('on');
+$('redrawYes').onclick = async () => {
+  try {
+    D = (await api('/api/judge/draw', {method: 'POST', body: {people: D.people.map(p => ({name: p.name, phone: p.phone}))}})).draw;
+    S.cur = 0; save(); $('redrawBox').classList.remove('on'); toast('Sorteio refeito!'); go('reveal');
+  } catch (e) { toast(e.message); }
+};
+// atualiza quem já abriu o link, de tempos em tempos
+setInterval(async () => {
+  if (LINKCODE || VIEW !== 'reveal' || SHOWN || document.hidden) return;
+  try { await loadDraw(); if (VIEW === 'reveal' && !SHOWN && D) renderStatus(); } catch (e) {}
+}, 15000);
 
 /* ---------- 3. auditoria ---------- */
 function auditText() {
-  const d = S.draw, dt = new Date(d.at);
-  const lines = d.names.map((nm, i) => `${nm} -> ${d.names[d.to[i]]}${d.phones[i] ? '  (WhatsApp +' + d.phones[i] + ')' : ''}`);
-  return `Amigo secreto da família Nogue\nSorteio ${d.id} feito em ${dt.toLocaleString('pt-BR')}\n${d.names.length} participantes\n\nQuem -> Tirou\n` + lines.join('\n');
+  const d = AUDIT;
+  const lines = d.people.map(p => `${p.name} -> ${p.target}${p.phone ? '  (WhatsApp +' + p.phone + ')' : ''}`);
+  return `Amigo secreto da família Nogue\nSorteio ${d.id} feito em ${new Date(d.createdAt).toLocaleString('pt-BR')}\n${d.people.length} participantes\n\nQuem -> Tirou\n` + lines.join('\n');
 }
 function auditCsv() {
-  const d = S.draw, q = s => '"' + String(s).replace(/"/g, '""') + '"';
-  return 'Quem;Tirou;WhatsApp de quem tirou\n' + d.names.map((nm, i) => [nm, d.names[d.to[i]], d.phones[i] ? '+' + d.phones[i] : ''].map(q).join(';')).join('\n');
+  const q = s => '"' + String(s ?? '').replace(/"/g, '""') + '"', t = v => v ? new Date(v).toLocaleString('pt-BR') : '';
+  return 'Quem;Tirou;WhatsApp;Link enviado;Abriu o link;Revelou\n' + AUDIT.people.map(p => [p.name, p.target, p.phone ? '+' + p.phone : '', t(p.sentAt), t(p.openedAt), t(p.revealedAt)].map(q).join(';')).join('\n');
 }
-function renderAudit() {
-  const d = S.draw;
-  $('auditMeta').textContent = `Sorteio ${d.id} · ${new Date(d.at).toLocaleString('pt-BR')} · ${d.names.length} participantes · ${S.seen.length} já viram`;
-  $('auditBody').innerHTML = d.names.map((nm, i) => `<tr><td>${esc(nm)}</td><td class="arrow">→</td><td>${esc(d.names[d.to[i]])}</td></tr>`).join('');
-  $('auditTxt').textContent = auditText();
+async function renderAudit() {
+  $('auditMeta').textContent = 'Carregando...';
+  $('auditBody').innerHTML = ''; $('diagram').innerHTML = ''; $('auditTxt').textContent = '';
   $('confirmBox').classList.remove('on');
+  try { AUDIT = (await api('/api/judge/audit')).draw; } catch (e) { $('auditMeta').textContent = e.message; return; }
+  if (!AUDIT) { $('auditMeta').textContent = 'Nenhum sorteio em andamento.'; return; }
+  const done = AUDIT.people.filter(p => p.revealedAt).length;
+  $('auditMeta').textContent = `Sorteio ${AUDIT.id} · ${dayTime(AUDIT.createdAt)} · ${AUDIT.people.length} participantes · ${done} já sabem`;
+  $('auditBody').innerHTML = AUDIT.people.map(p => `<tr><td>${esc(p.name)}</td><td class="arrow">→</td><td>${esc(p.target)}</td></tr>`).join('');
+  $('auditTxt').textContent = auditText();
   drawDiagram();
 }
 function drawDiagram() {
-  const svg = $('diagram'), d = S.draw, n = d.names.length;
-  if (!svg.clientWidth) return;
+  const svg = $('diagram'); if (!AUDIT || !svg.clientWidth) return;
+  const ppl = AUDIT.people, n = ppl.length, idx = new Map(ppl.map((p, i) => [p.name, i])), to = ppl.map(p => idx.get(p.target));
   // ordena os nós seguindo os ciclos, para as setas ficarem entre vizinhos
   const order = [], used = new Set();
-  for (let s = 0; s < n; s++) { let c = s; while (!used.has(c)) { used.add(c); order.push(c); c = d.to[c]; } }
+  for (let s = 0; s < n; s++) { let c = s; while (!used.has(c)) { used.add(c); order.push(c); c = to[c]; } }
   const pos = []; order.forEach((v, k) => pos[v] = k);
   const W = svg.clientWidth, H = Math.min(Math.max(W, 320), 560);
   const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 62, nr = 7;
@@ -521,10 +584,9 @@ function drawDiagram() {
   const pt = v => { const a = -Math.PI / 2 + 2 * Math.PI * pos[v] / n; return [cx + R * Math.cos(a), cy + R * Math.sin(a), a]; };
   let edges = '', nodes = '';
   for (let i = 0; i < n; i++) {
-    const [x1, y1] = pt(i), [x2, y2] = pt(d.to[i]);
+    const [x1, y1] = pt(i), [x2, y2] = pt(to[i]);
     const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
     const sx = x1 + dx / L * (nr + 2), sy = y1 + dy / L * (nr + 2), ex = x2 - dx / L * (nr + 4), ey = y2 - dy / L * (nr + 4);
-    // curva leve para pares que se tiram mutuamente não se sobreporem
     const mx = (sx + ex) / 2 - dy / L * 14, my = (sy + ey) / 2 + dx / L * 14;
     edges += `<path d="M${sx.toFixed(1)},${sy.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}" fill="none" stroke="var(--red)" stroke-width="2" marker-end="url(#ah)"/>`;
   }
@@ -533,23 +595,37 @@ function drawDiagram() {
     const lx = x + c * 14, ly = y + s * 14 + (s > 0.3 ? 10 : s < -0.3 ? -4 : 4);
     const anchor = c > 0.25 ? 'start' : c < -0.25 ? 'end' : 'middle';
     nodes += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${nr}" fill="var(--pine2)" stroke="var(--gold)" stroke-width="2"/>
-      <text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" font-size="13" font-weight="600" fill="var(--ink)">${esc(d.names[i])}</text>`;
+      <text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" font-size="13" font-weight="600" fill="var(--ink)">${esc(ppl[i].name)}</text>`;
   }
   svg.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--red)"/></marker></defs>${edges}${nodes}`;
 }
-const ro = new ResizeObserver(() => { if (S.view === 'audit') drawDiagram(); }); ro.observe($('diagram'));
-$('copyTxt').onclick = () => copy(auditText());
-$('copyCsv').onclick = () => copy(auditCsv());
-$('dlTxt').onclick = () => saveFile(`amigo-secreto-nogue-${S.draw.id}.txt`, auditText());
-$('backReveal').onclick = () => go('reveal');
+const ro = new ResizeObserver(() => { if (VIEW === 'audit') drawDiagram(); }); ro.observe($('diagram'));
+$('copyTxt').onclick = () => AUDIT && copy(auditText());
+$('copyCsv').onclick = () => AUDIT && copy(auditCsv());
+$('dlTxt').onclick = () => AUDIT && downloadBlob(`amigo-secreto-nogue-${AUDIT.id}.csv`, new Blob(['﻿' + auditCsv()], {type: 'text/csv;charset=utf-8'}));
+$('backReveal').onclick = async () => { try { await loadDraw(); } catch (e) {} go(D ? 'reveal' : 'setup'); };
 $('newDraw').onclick = () => $('confirmBox').classList.add('on');
 $('confirmNo').onclick = () => $('confirmBox').classList.remove('on');
-$('confirmYes').onclick = () => { S.draw = null; S.seen = []; S.cur = 0; S.shown = false; go('setup'); };
+$('confirmYes').onclick = async () => {
+  try { await api('/api/judge/draw', {method: 'DELETE'}); D = null; AUDIT = null; go('setup'); } catch (e) { toast(e.message); }
+};
+$('logout').onclick = () => { S.key = ''; D = null; AUDIT = null; save(); go('login'); };
 
-/* página do link individual */
-function renderLink() {
+/* ---------- página do link individual (/r/<código>) ---------- */
+const m = /^\/r\/([a-z0-9]{6,20})\/?$/.exec(location.pathname);
+const LINKCODE = m ? m[1] : null;
+let LINK = null;
+async function renderLink() {
   const st = $('linkStage');
-  if (!LINK.shown) {
+  if (!LINK) {
+    st.innerHTML = '<div class="card center"><p class="lead" style="margin:0">Carregando...</p></div>';
+    try {
+      const res = await fetch('/api/r/' + LINKCODE), r = await res.json();
+      if (!res.ok) throw new Error(r.error || 'Link não encontrado.');
+      LINK = {name: r.name, friend: null};
+    } catch (e) { st.innerHTML = `<div class="card center"><h2>Ops!</h2><p class="lead" style="margin:0">${esc(e.message)}</p></div>`; return; }
+  }
+  if (!LINK.friend) {
     st.innerHTML = `
       <div class="turn">
         <svg aria-hidden="true" id="snowL"></svg>
@@ -559,7 +635,14 @@ function renderLink() {
         <p class="k" style="margin:14px 0 0">Não deixe ninguém olhar a tela!</p>
       </div>`;
     snow($('snowL'), 30, 4);
-    $('lReveal').onclick = () => { LINK.shown = true; renderLink(); };
+    $('lReveal').onclick = async () => {
+      $('lReveal').disabled = true;
+      try {
+        const res = await fetch(`/api/r/${LINKCODE}/reveal`, {method: 'POST'}), r = await res.json();
+        if (!res.ok) throw new Error(r.error || 'Erro');
+        LINK.friend = r.friend; renderLink();
+      } catch (e) { toast('Não deu para revelar: ' + e.message); $('lReveal').disabled = false; }
+    };
   } else {
     st.innerHTML = `
       <div class="reveal">
@@ -570,32 +653,34 @@ function renderLink() {
         <div class="foot">A entrega dos presentes será na ceia de Natal, no dia 24!</div>
       </div>
       <div class="actions">
-        <button class="ghost" data-img id="lImg" type="button">Baixar imagem</button>
+        <button class="ghost" id="lImg" type="button">${imgLabel()}</button>
         <button class="ghost" id="lHide" type="button">Esconder</button>
       </div>
       <p class="hint">Guarde segredo! Se precisar ver de novo, é só abrir o link outra vez.</p>`;
     snow($('snowL2'), 30, 9);
-    $('lImg').onclick = () => saveCard(LINK.name, LINK.friend);
-    $('lHide').onclick = () => { LINK.shown = false; renderLink(); };
-    checkDlButtons();
+    const f = LINK.friend;
+    $('lImg').onclick = () => shareCard(LINK.name, f);
+    $('lHide').onclick = () => { LINK.friend = null; renderLink(); };
   }
 }
-window.addEventListener('hashchange', () => {
-  if (location.hash === '#juiz') { if (S.draw) go('audit'); return; }
-  LINK = readToken(location.hash); render();
-});
 
 /* acesso discreto ao resultado: tocar 5 vezes no título (ou abrir com #juiz) */
 let taps = 0, tapT;
 $('title').addEventListener('click', () => {
-  if (LINK || !S.draw) return;
+  if (LINKCODE || !S.key) return;
   taps++; clearTimeout(tapT); tapT = setTimeout(() => taps = 0, 1500);
   if (taps >= 5) { taps = 0; go('audit'); }
 });
-if (location.hash === '#juiz' && S.draw) S.view = 'audit';
-else if (S.view === 'audit') S.view = 'reveal'; // nunca reabre direto no resultado
+window.addEventListener('hashchange', () => { if (location.hash === '#juiz' && S.key && !LINKCODE) go('audit'); });
 
-render();
+/* início */
+(async () => {
+  if (LINKCODE) return render();
+  if (!S.key) return go('login');
+  try { await loadDraw(); } catch (e) { if (e.status === 401) return; toast(e.message); }
+  if (D && D.people[S.cur] && (D.people[S.cur].revealedAt || D.people[S.cur].sentAt)) { const j = D.people.findIndex(p => !p.revealedAt && !p.sentAt); if (j >= 0) S.cur = j; }
+  go(location.hash === '#juiz' ? 'audit' : D ? 'reveal' : 'setup');
+})();
 }
 </script>
 </body>
